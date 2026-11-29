@@ -23,8 +23,9 @@
 #include <QHash>
 #include <QDir>
 #include <QMessageBox>
+#include "xxHash/xxh3.h"
 
-using hash64_t = quint64;
+using hash64_t = XXH64_hash_t;
 using attributes_t = quint32;
 
 struct Language
@@ -60,7 +61,7 @@ Q_DECL_CONST_FUNCTION inline size_t qHash(const SyncHash &key, size_t seed = 0) 
 #include <chrono>
 
 void debugSetTime(std::chrono::high_resolution_clock::time_point &startTime);
-void debugTimestamp(const std::chrono::high_resolution_clock::time_point &startTime, const char *message, ...);
+void debugTimestamp(std::chrono::high_resolution_clock::time_point &startTime, const char *message, ...);
 
 #define DEBUG_SET_TIMER() std::chrono::high_resolution_clock::time_point startTime; \
                           debugSetTime(startTime);

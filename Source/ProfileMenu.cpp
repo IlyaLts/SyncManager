@@ -54,6 +54,7 @@ void ProfileMenu::setup(QWidget *parent)
     automaticFixedAction = new QAction("&" + syncApp->translate("Automatic (Fixed)"), parent);
     detectMovedFilesAction = new QAction("&" + syncApp->translate("Detect Renamed and Moved Files"), parent);
     deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying") + " (Beta)", parent);
+    checksumComparisonAction = new QAction("&" + syncApp->translate("Checksum Comparison"), parent);
     increaseSyncTimeAction = new QAction("&" + syncApp->translate("Increase"), parent);
     syncingTimeAction = new QAction(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())), parent);
     decreaseSyncTimeAction = new QAction("&" + syncApp->translate("Decrease"), parent);
@@ -96,6 +97,7 @@ void ProfileMenu::setup(QWidget *parent)
     automaticFixedAction->setCheckable(true);
     detectMovedFilesAction->setCheckable(true);
     deltaCopyingAction->setCheckable(true);
+    checksumComparisonAction->setCheckable(true);
     deletePermanentlyAction->setCheckable(true);
     moveToTrashAction->setCheckable(true);
     versioningAction->setCheckable(true);
@@ -128,6 +130,7 @@ void ProfileMenu::setup(QWidget *parent)
     syncingModeMenu->addSeparator();
     syncingModeMenu->addAction(detectMovedFilesAction);
     syncingModeMenu->addAction(deltaCopyingAction);
+    syncingModeMenu->addAction(checksumComparisonAction);
 
     deletionModeMenu = new UnhidableMenu("&" + syncApp->translate("Deletion Mode"), parent);
     deletionModeMenu->addAction(moveToTrashAction);
@@ -174,6 +177,7 @@ void ProfileMenu::setup(QWidget *parent)
 
     connect(manualAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::Manual); });
     connect(deltaCopyingAction, &QAction::triggered, this, &ProfileMenu::setDeltaCopying);
+    connect(checksumComparisonAction, &QAction::triggered, this, &ProfileMenu::setChecksumComparison);
     connect(automaticAdaptiveAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticAdaptive); });
     connect(automaticFixedAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticFixed); });
     connect(increaseSyncTimeAction, &QAction::triggered, this, [this](){ increaseSyncTime(); });
@@ -224,6 +228,7 @@ void ProfileMenu::updateStates()
     automaticFixedAction->setChecked(profile->syncingMode() == SyncProfile::AutomaticFixed);
     detectMovedFilesAction->setChecked(profile->detectMovedFiles());
     deltaCopyingAction->setChecked(profile->deltaCopying());
+    checksumComparisonAction->setChecked(profile->checksumComparison());
     increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
     syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
     syncingTimeAction->setText(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())));
@@ -275,6 +280,7 @@ void ProfileMenu::retranslate()
     automaticFixedAction->setText("&" + syncApp->translate("Automatic (Fixed)"));
     detectMovedFilesAction->setText("&" + syncApp->translate("Detect Renamed and Moved Files"));
     deltaCopyingAction->setText("&" + syncApp->translate("File Delta Copying") + " (Beta)");
+    checksumComparisonAction->setText("&" + syncApp->translate("Checksum Comparison"));
     increaseSyncTimeAction->setText("&" + syncApp->translate("Increase"));
     syncingTimeAction->setText(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())));
     decreaseSyncTimeAction->setText("&" + syncApp->translate("Decrease"));
@@ -439,6 +445,16 @@ void ProfileMenu::setDeltaCopying(bool enable)
     }
 
     deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
+}
+
+/*
+===================
+ProfileMenu::setChecksumComparison
+===================
+*/
+void ProfileMenu::setChecksumComparison(bool enable)
+{
+    profile->setChecksumComparison(enable);
 }
 
 /*

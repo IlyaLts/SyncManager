@@ -24,7 +24,6 @@
 #include <QTranslator>
 #include <QApplication>
 #include <QMessageBox>
-#include "xxHash/xxh3.h"
 
 #ifdef DEBUG
 
@@ -43,7 +42,7 @@ void debugSetTime(std::chrono::high_resolution_clock::time_point &startTime)
 debugTimestamp
 ===================
 */
-void debugTimestamp(const std::chrono::high_resolution_clock::time_point &startTime, const char *message, ...)
+void debugTimestamp(std::chrono::high_resolution_clock::time_point &startTime, const char *message, ...)
 {
     char buffer[256];
 
@@ -55,6 +54,7 @@ void debugTimestamp(const std::chrono::high_resolution_clock::time_point &startT
     std::chrono::high_resolution_clock::time_point time(std::chrono::high_resolution_clock::now() - startTime);
     auto ml = std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch());
     qDebug() << ml.count() << "ms -" << buffer;
+    startTime = std::chrono::high_resolution_clock::now();
 }
 #endif // DEBUG
 

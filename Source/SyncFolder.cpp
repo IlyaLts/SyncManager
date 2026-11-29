@@ -296,6 +296,7 @@ SyncFolder::clearData
 void SyncFolder::clearData()
 {
     m_files.clear();
+    m_fileChecksums.clear();
     m_conflictedFilesToRename.clear();
     m_foldersToRename.clear();
     m_filesToMove.clear();
@@ -314,6 +315,7 @@ SyncFolder::optimizeMemoryUsage
 void SyncFolder::optimizeMemoryUsage()
 {
     m_files.squeeze();
+    m_fileChecksums.squeeze();
     m_conflictedFilesToRename.squeeze();
     m_foldersToRename.squeeze();
     m_filesToMove.squeeze();
@@ -939,6 +941,13 @@ int SyncFolder::scanFiles()
             bool corrupted = !QFileInfo::exists(absoluteFilePath);
             m_databaseChanged = file.corrupted() != corrupted ? true : m_databaseChanged;
             file.setCorrupted(corrupted);
+
+            if (file.file() && !file.updated() && !file.corrupted())
+            {
+                if (profile().checksumComparison())
+                    if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))
+                        m_fileChecksums.emplace(fileHash, *result);
+            }
 
             m_profile->removeUnneededFilePath(fileHash);
         }

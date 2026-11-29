@@ -79,6 +79,7 @@ void SyncProfile::loadSettings()
     setSyncIntervalFixed(settings.value(keyName + "FixedSyncTime", defaultFixedInterval).toULongLong());
     setDetectMovedFiles(settings.value(keyName + "DetectMovedFiles", true).toBool());
     setDeltaCopying(settings.value(keyName + "DeltaCopying", false).toBool());
+    setChecksumComparison(settings.value(keyName + "ChecksumComparison", false).toBool());
     setDeletionMode(static_cast<DeletionMode>(settings.value(keyName + "DeletionMode", MoveToTrash).toInt()));
     setVersioningFormat(static_cast<VersioningFormat>(settings.value(keyName + "VersioningFormat", FolderTimestamp).toInt()));
     setVersioningLocation(static_cast<VersioningLocation>(settings.value(keyName + "VersioningLocation", LocallyNextToFolder).toInt()));
@@ -123,6 +124,7 @@ void SyncProfile::saveSettings() const
     settings.setValue(profileKey + "FixedSyncTime", syncIntervalFixed());
     settings.setValue(profileKey + "DetectMovedFiles", detectMovedFiles());
     settings.setValue(profileKey + "DeltaCopying", deltaCopying());
+    settings.setValue(profileKey + "ChecksumComparison", checksumComparison());
     settings.setValue(profileKey + "DeletionMode", deletionMode());
     settings.setValue(profileKey + "VersioningFormat", versioningFormat());
     settings.setValue(profileKey + "VersioningLocation", versioningLocation());
@@ -632,6 +634,9 @@ void SyncProfile::checkForChanges()
 
     checkForAddedFiles();
     checkForRemovedFiles();
+
+    if (checksumComparison())
+        checkForChecksumDifferences();
 
     for (auto &folder : folders())
         folder.checkForConflictedFiles();
@@ -1536,6 +1541,16 @@ void SyncProfile::checkForRemovedFiles()
     }
 
     DEBUG_TIMESTAMP("Checked for removed files.");
+}
+
+/*
+===================
+SyncProfile::checkForRemovedFiles
+===================
+*/
+void SyncProfile::checkForChecksumDifferences()
+{
+
 }
 
 /*

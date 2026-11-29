@@ -60,6 +60,7 @@ struct FileToCopyInfo
 };
 
 using Files = QHash<SyncHash, SyncFile>;
+using FileChecksums = QHash<SyncHash, hash64_t>;
 using ConflictedFileRenameList = QHash<SyncHash, ConflictedFileToRenameInfo>;
 using FolderRenameList = QHash<SyncHash, FolderToRenameInfo>;
 using FileMoveList = QHash<SyncHash, FileToMoveInfo>;
@@ -195,6 +196,7 @@ private:
     void saveDatabase(const QString &path) const;
 
     Files m_files;
+    FileChecksums m_fileChecksums;
     ConflictedFileRenameList m_conflictedFilesToRename;
     FolderRenameList m_foldersToRename;
     FileMoveList m_filesToMove;
