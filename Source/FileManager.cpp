@@ -38,7 +38,10 @@
 #include <sys/time.h>
 #endif
 
-constexpr quint64 copyBufferSize = 4096;
+// The 1 MB buffer is the smallest buffer that gives me the best performance on my machine.
+// The previous 4096 bytes buffer did not provide the best performance at all.
+// Further increasing the buffer to 50MB, 100MB, or even further, makes performance much slower.
+constexpr qint64 bufferSize = 1024 * 1024;
 
 /*
 ===================
@@ -131,16 +134,16 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
     qint64 nTo;
     qint64 fromPos = 0;
     qint64 toPos = 0;
-    char fromChunk[copyBufferSize];
-    char toChunk[copyBufferSize];
+    QByteArray fromChunk(bufferSize, Qt::Uninitialized);
+    QByteArray toChunk(bufferSize, Qt::Uninitialized);
 
     while (!from.atEnd())
     {
         if (syncApp->syncManager()->quitting())
             return false;
 
-        nFrom = from.read(fromChunk, sizeof(fromChunk));
-        nTo = to.read(toChunk, sizeof(toChunk));
+        nFrom = from.read(fromChunk.data(), fromChunk.size());
+        nTo = to.read(toChunk.data(), toChunk.size());
 
         if (nFrom <= 0)
             break;
@@ -159,7 +162,7 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
             QThread::msleep(sleep);
         }
 
-        if (nFrom != nTo || memcmp(fromChunk, toChunk, copyBufferSize) != 0)
+        if (nFrom != nTo || memcmp(fromChunk, toChunk, bufferSize) != 0)
         {
             to.seek(fromPos);
             to.write(fromChunk, nFrom);
@@ -208,7 +211,7 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
             return false;
     }
 
-    char chunkSize[copyBufferSize];
+    QByteArray chunkSize(bufferSize, Qt::Uninitialized);
     qint64 totalRead = 0;
 
     while (!from.atEnd())
@@ -216,7 +219,7 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
         if (syncApp->syncManager()->quitting())
             return false;
 
-        qint64 in = from.read(chunkSize, sizeof(chunkSize));
+        qint64 in = from.read(chunkSize.data(), chunkSize.size());
 
         if (in <= 0)
             break;
