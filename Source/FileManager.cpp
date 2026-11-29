@@ -26,6 +26,7 @@
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QRandomGenerator>
+#include "xxHash/xxh3.h"
 
 #ifdef Q_OS_WIN
 #include <fileapi.h>
@@ -289,6 +290,56 @@ bool FileManager::remove(const QString &path)
         return QDir(path).removeRecursively();
     else
         return QFile::remove(path);
+}
+
+/*
+===================
+FileManager::checksum64
+===================
+*/
+std::optional<hash64_t> FileManager::checksum64(const QString &path)
+{
+    QFile file(path);
+
+    if (!file.open(QIODevice::ReadOnly))
+        return std::nullopt;
+
+    XXH3_state_t *state = XXH3_createState();
+
+    if (!state)
+        return std::nullopt;
+
+    if (XXH3_64bits_reset(state) == XXH_ERROR)
+    {
+        XXH3_freeState(state);
+        return std::nullopt;
+    }
+
+    QByteArray buffer(bufferSize, Qt::Uninitialized);
+
+    while (!file.atEnd())
+    {
+        const qint64 bytesRead = file.read(buffer.data(), buffer.size());
+
+        if (bytesRead < 0)
+        {
+            XXH3_freeState(state);
+            return std::nullopt;
+        }
+        else if (bytesRead > 0)
+        {
+            if (XXH3_64bits_update(state, buffer.constData(), static_cast<size_t>(bytesRead)) == XXH_ERROR)
+            {
+                XXH3_freeState(state);
+                return std::nullopt;
+            }
+        }
+    }
+
+    XXH64_hash_t hash = XXH3_64bits_digest(state);
+    XXH3_freeState(state);
+
+    return hash;
 }
 
 /*
