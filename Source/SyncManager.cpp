@@ -385,6 +385,7 @@ bool SyncManager::syncProfile(SyncProfile &profile)
     }
 
     profile.syncChanges();
+    profile.resetLocks();
 
     for (auto &folder : profile.folders())
     {

@@ -797,6 +797,7 @@ their data from memory earlier. This can reduce memory consumption by as much as
 void SyncProfile::removeUnneededFilePath(hash64_t hash)
 {
     std::optional<QDateTime> dateTime;
+    std::optional<quint64> size;
 
     for (auto &folder : folders())
     {
@@ -821,6 +822,11 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
             return;
         else
             dateTime = fileIt->modifiedDate;
+
+        if (size && size != fileIt->size)
+            return;
+        else
+            size = fileIt->size;
     }
 
     QMutexLocker locker(&m_filePathsMutex);
