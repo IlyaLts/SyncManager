@@ -50,7 +50,7 @@ public:
     bool moveToTrash(const QString &path);
     bool remove(const QString &path);
     std::optional<hash64_t> checksum64(const QString &path);
-    bool byte2byte(const QString first, const QString second);
+    bool compareBinary(const QString first, const QString second);
 
     QAtomicInteger<quint64> *deviceRead(hash64_t deviceHash);
     inline int diskUsageResetRemainingTime() const { return m_diskUsageResetTimer.remainingTime(); }

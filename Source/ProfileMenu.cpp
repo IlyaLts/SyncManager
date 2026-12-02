@@ -55,6 +55,7 @@ void ProfileMenu::setup(QWidget *parent)
     detectMovedFilesAction = new QAction("&" + syncApp->translate("Detect Renamed and Moved Files"), parent);
     deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying") + " (Beta)", parent);
     checksumComparisonAction = new QAction("&" + syncApp->translate("Checksum Comparison"), parent);
+    binaryComparisonAction = new QAction("&" + syncApp->translate("Binary Comparison"), parent);
     increaseSyncTimeAction = new QAction("&" + syncApp->translate("Increase"), parent);
     syncingTimeAction = new QAction(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())), parent);
     decreaseSyncTimeAction = new QAction("&" + syncApp->translate("Decrease"), parent);
@@ -98,6 +99,7 @@ void ProfileMenu::setup(QWidget *parent)
     detectMovedFilesAction->setCheckable(true);
     deltaCopyingAction->setCheckable(true);
     checksumComparisonAction->setCheckable(true);
+    binaryComparisonAction->setCheckable(true);
     deletePermanentlyAction->setCheckable(true);
     moveToTrashAction->setCheckable(true);
     versioningAction->setCheckable(true);
@@ -130,7 +132,10 @@ void ProfileMenu::setup(QWidget *parent)
     syncingModeMenu->addSeparator();
     syncingModeMenu->addAction(detectMovedFilesAction);
     syncingModeMenu->addAction(deltaCopyingAction);
+
+    syncingModeMenu->addSeparator();
     syncingModeMenu->addAction(checksumComparisonAction);
+    syncingModeMenu->addAction(binaryComparisonAction);
 
     deletionModeMenu = new UnhidableMenu("&" + syncApp->translate("Deletion Mode"), parent);
     deletionModeMenu->addAction(moveToTrashAction);
@@ -178,6 +183,7 @@ void ProfileMenu::setup(QWidget *parent)
     connect(manualAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::Manual); });
     connect(deltaCopyingAction, &QAction::triggered, this, &ProfileMenu::setDeltaCopying);
     connect(checksumComparisonAction, &QAction::triggered, this, &ProfileMenu::setChecksumComparison);
+    connect(binaryComparisonAction, &QAction::triggered, this, &ProfileMenu::setBinaryComparison);
     connect(automaticAdaptiveAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticAdaptive); });
     connect(automaticFixedAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticFixed); });
     connect(increaseSyncTimeAction, &QAction::triggered, this, [this](){ increaseSyncTime(); });
@@ -228,7 +234,8 @@ void ProfileMenu::updateStates()
     automaticFixedAction->setChecked(profile->syncingMode() == SyncProfile::AutomaticFixed);
     detectMovedFilesAction->setChecked(profile->detectMovedFiles());
     deltaCopyingAction->setChecked(profile->deltaCopying());
-    checksumComparisonAction->setChecked(profile->checksumComparison());
+    checksumComparisonAction->setChecked(profile->comparison() == SyncProfile::ChecksumComparison);
+    binaryComparisonAction->setChecked(profile->comparison() == SyncProfile::BinaryComparison);
     increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
     syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
     syncingTimeAction->setText(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())));
@@ -281,6 +288,7 @@ void ProfileMenu::retranslate()
     detectMovedFilesAction->setText("&" + syncApp->translate("Detect Renamed and Moved Files"));
     deltaCopyingAction->setText("&" + syncApp->translate("File Delta Copying") + " (Beta)");
     checksumComparisonAction->setText("&" + syncApp->translate("Checksum Comparison"));
+    binaryComparisonAction->setText("&" + syncApp->translate("Binary Comparison"));
     increaseSyncTimeAction->setText("&" + syncApp->translate("Increase"));
     syncingTimeAction->setText(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())));
     decreaseSyncTimeAction->setText("&" + syncApp->translate("Decrease"));
@@ -454,7 +462,19 @@ ProfileMenu::setChecksumComparison
 */
 void ProfileMenu::setChecksumComparison(bool enable)
 {
-    profile->setChecksumComparison(enable);
+    profile->setComparison(enable ? SyncProfile::ChecksumComparison : SyncProfile::NoComparison);
+    binaryComparisonAction->setChecked(false);
+}
+
+/*
+===================
+ProfileMenu::setBinaryComparison
+===================
+*/
+void ProfileMenu::setBinaryComparison(bool enable)
+{
+    profile->setComparison(enable ? SyncProfile::BinaryComparison : SyncProfile::NoComparison);
+    checksumComparisonAction->setChecked(false);
 }
 
 /*

@@ -345,12 +345,12 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
 
 /*
 ===================
-FileManager::byte2byte
+FileManager::compareBinary
 
 My benchmarks show that this is about 15-40% faster than calculating a checksum.
 ===================
 */
-bool FileManager::byte2byte(const QString first, const QString second)
+bool FileManager::compareBinary(const QString first, const QString second)
 {
     QFile firstFile(first);
     QFile secondFile(second);

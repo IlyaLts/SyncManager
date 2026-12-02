@@ -86,6 +86,13 @@ public:
         RenameBoth
     };
 
+    enum Comparison
+    {
+        NoComparison,
+        ChecksumComparison,
+        BinaryComparison
+    };
+
     explicit SyncProfile(const QString &name, const QModelIndex &index);
     ~SyncProfile();
 
@@ -105,7 +112,7 @@ public:
     void setSyncIntervalFixed(quint64 interval);
     void setDetectMovedFiles(bool enable);
     void setDeltaCopying(bool enable) { m_deltaCopying = enable; }
-    void setChecksumComparison(bool enable) { m_checksumComparison = enable; }
+    void setComparison(Comparison comparison) { m_comparison = comparison; }
     void setDeletionMode(DeletionMode mode);
     void setDatabaseLocation(DatabaseLocation location);
     void setVersioningFormat(VersioningFormat format);
@@ -141,7 +148,7 @@ public:
     inline quint64 syncIntervalFixed() const { return m_syncIntervalFixed; }
     inline bool detectMovedFiles() const { return m_detectMovedFiles; }
     inline bool deltaCopying() const { return m_deltaCopying; }
-    inline bool checksumComparison() const { return m_checksumComparison; }
+    inline Comparison comparison() const { return m_comparison; }
     inline DeletionMode deletionMode() const { return m_deletionMode; }
     inline DatabaseLocation databaseLocation() const { return m_databaseLocation; }
     inline VersioningFormat versioningFormat() const { return m_versioningFormat; }
@@ -219,6 +226,7 @@ private:
     VersioningLocation m_versioningLocation = LocallyNextToFolder;
     VersioningFormat m_versioningFormat = FileTimestampAfter;
     ConflictResolution m_conflictResolution = Automatically;
+    Comparison m_comparison = NoComparison;
     QString m_versioningFolder;
     QString m_versioningPattern;
     QString m_versioningPath;
@@ -236,7 +244,6 @@ private:
     bool m_toBeRemoved = false;
     bool m_detectMovedFiles = true;
     bool m_deltaCopying = false;
-    bool m_checksumComparison = false;
     bool m_ignoreSystemFiles = false;
     bool m_ignoreHiddenFiles = false;
     bool m_ignoreEmptyFolders = false;

@@ -49,6 +49,7 @@ public Q_SLOTS:
     void switchSyncingMode(SyncProfile::SyncingMode mode);
     void setDeltaCopying(bool enable);
     void setChecksumComparison(bool enable);
+    void setBinaryComparison(bool enable);
     void increaseSyncTime();
     void decreaseSyncTime();
     void setFixedInterval();
@@ -81,6 +82,7 @@ private:
     QAction *detectMovedFilesAction;
     QAction *deltaCopyingAction;
     QAction *checksumComparisonAction;
+    QAction *binaryComparisonAction;
     QAction *increaseSyncTimeAction;
     QAction *syncingTimeAction;
     QAction *decreaseSyncTimeAction;
