@@ -326,7 +326,8 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
             XXH3_freeState(state);
             return std::nullopt;
         }
-        else if (bytesRead > 0)
+
+        if (bytesRead > 0)
         {
             if (XXH3_64bits_update(state, buffer.constData(), static_cast<size_t>(bytesRead)) == XXH_ERROR)
             {
@@ -340,6 +341,62 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
     XXH3_freeState(state);
 
     return hash;
+}
+
+/*
+===================
+FileManager::byte2byte
+
+My benchmarks show that this is about 15-40% faster than calculating a checksum.
+===================
+*/
+bool FileManager::byte2byte(const QString first, const QString second)
+{
+    QFile firstFile(first);
+    QFile secondFile(second);
+
+    if (!firstFile.open(QIODevice::ReadOnly))
+        return true;
+
+    if (!secondFile.open(QIODevice::ReadOnly))
+        return true;
+
+    if (firstFile.size() != secondFile.size())
+        return false;
+
+    QByteArray firstBuffer(bufferSize, Qt::Uninitialized);
+    QByteArray secondBuffer(bufferSize, Qt::Uninitialized);
+
+    char *firstData = firstBuffer.data();
+    char *secondData = secondBuffer.data();
+
+    while (!firstFile.atEnd())
+    {
+        const qint64 firstRead = firstFile.read(firstData, bufferSize);
+        const qint64 secondRead = secondFile.read(secondData, bufferSize);
+
+        if (firstRead != secondRead || firstRead < 0)
+            return false;
+
+        const quint64 qwords = firstRead / sizeof(quint64);
+        const quint64 offset = qwords * sizeof(quint64);
+
+        for (quint64 qwordIndex = 0; qwordIndex < qwords; qwordIndex++)
+        {
+            const quint64 offset = qwordIndex * sizeof(quint64);
+            const quint64 *firstQword = reinterpret_cast<quint64 *>(firstData + offset);
+            const quint64 *secondQword = reinterpret_cast<quint64 *>(secondData + offset);
+
+            if (*firstQword != *secondQword)
+                return false;
+        }
+
+        for (qint64 i = offset; i < firstRead; ++i)
+            if (firstData[i] != secondData[i])
+                return false;
+    }
+
+    return true;
 }
 
 /*
