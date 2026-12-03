@@ -295,6 +295,8 @@ bool FileManager::remove(const QString &path)
 /*
 ===================
 FileManager::checksum64
+
+Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
 ===================
 */
 std::optional<hash64_t> FileManager::checksum64(const QString &path)
@@ -316,24 +318,29 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
     }
 
     QByteArray buffer(bufferSize, Qt::Uninitialized);
+    char *data = buffer.data();
+    qint64 bytesRead;
 
-    while (!file.atEnd())
+    while (1)
     {
-        const qint64 bytesRead = file.read(buffer.data(), buffer.size());
-
-        if (bytesRead < 0)
-        {
-            XXH3_freeState(state);
-            return std::nullopt;
-        }
+        bytesRead = file.read(data, bufferSize);
 
         if (bytesRead > 0)
         {
-            if (XXH3_64bits_update(state, buffer.constData(), static_cast<size_t>(bytesRead)) == XXH_ERROR)
+            if (XXH3_64bits_update(state, data, static_cast<size_t>(bytesRead)) == XXH_ERROR)
             {
                 XXH3_freeState(state);
                 return std::nullopt;
             }
+        }
+        else if (bytesRead == 0)
+        {
+            break;
+        }
+        else
+        {
+            XXH3_freeState(state);
+            return std::nullopt;
         }
     }
 
@@ -347,7 +354,9 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
 ===================
 FileManager::compareBinary
 
-My benchmarks show that this is about 15-40% faster than calculating a checksum.
+My benchmarks show that this is up to about 30-40% faster than calculating a checksum.
+
+Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
 ===================
 */
 bool FileManager::compareBinary(const QString first, const QString second)
@@ -370,33 +379,123 @@ bool FileManager::compareBinary(const QString first, const QString second)
     char *firstData = firstBuffer.data();
     char *secondData = secondBuffer.data();
 
-    while (!firstFile.atEnd())
+    qint64 firstRead;
+    qint64 secondRead;
+
+    while (1)
     {
-        const qint64 firstRead = firstFile.read(firstData, bufferSize);
-        const qint64 secondRead = secondFile.read(secondData, bufferSize);
+        firstRead = firstFile.read(firstData, bufferSize);
+        secondRead = secondFile.read(secondData, bufferSize);
 
-        if (firstRead != secondRead || firstRead < 0)
-            return false;
-
-        const quint64 qwords = firstRead / sizeof(quint64);
-        const quint64 offset = qwords * sizeof(quint64);
-
-        for (quint64 qwordIndex = 0; qwordIndex < qwords; qwordIndex++)
+        if (firstRead > 0 && secondRead > 0)
         {
-            const quint64 offset = qwordIndex * sizeof(quint64);
-            const quint64 *firstQword = reinterpret_cast<quint64 *>(firstData + offset);
-            const quint64 *secondQword = reinterpret_cast<quint64 *>(secondData + offset);
+            if (firstRead != secondRead)
+                return false;
 
-            if (*firstQword != *secondQword)
+            if (std::memcmp(firstData, secondData, static_cast<size_t>(firstRead)) != 0)
                 return false;
         }
-
-        for (qint64 i = offset; i < firstRead; ++i)
-            if (firstData[i] != secondData[i])
-                return false;
+        else
+        {
+            break;
+        }
     }
 
     return true;
+}
+
+/*
+===================
+FileManager::compareBinary
+
+My benchmarks show that this is up to about 30-40% faster than calculating a checksum.
+
+Using unique_ptr gives me much slower performance in debug mode.
+I haven't tested it in release, but it should be faster there.
+Since I spend most of my time debugging, so I need maximum performance here.
+Therefore, it is better to just use raw pointers.
+
+Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
+===================
+*/
+bool FileManager::compareBinary(const QStringList &paths)
+{
+    bool result = true;
+    QFile *files = nullptr;
+    qint64 *reads = nullptr;
+    char **data = nullptr;
+    std::vector<QByteArray> buffers(paths.size(), QByteArray(bufferSize, Qt::Uninitialized));
+
+    if (paths.size() < 2)
+        goto cleanup;
+
+    files = new QFile[paths.size()];
+
+    for (int i = 0; i < paths.size(); i++)
+    {
+        files[i].setFileName(paths[i]);
+
+        if (!files[i].open(QIODevice::ReadOnly))
+            goto cleanup;
+
+        if (i > 0 && files[0].size() != files[i].size())
+        {
+            result = false;
+            goto cleanup;
+        }
+    }
+
+    data = new char *[paths.size()];
+    reads = new qint64[paths.size()];
+
+    for (int i = 0; i < paths.size(); i++)
+    {
+        data[i] = buffers[i].data();
+        reads[i] = 0;
+    }
+
+    while (1)
+    {
+        for (int i = 0; i < paths.size(); i++)
+        {
+            reads[i] = files[i].read(data[i], bufferSize);
+
+            if (reads[i] > 0)
+            {
+                if (i > 0)
+                {
+                    if (reads[0] != reads[i])
+                    {
+                        result = false;
+                        goto cleanup;
+                    }
+
+                    if (std::memcmp(data[0], data[i], static_cast<size_t>(reads[0])) != 0)
+                    {
+                        result = false;
+                        goto cleanup;
+                    }
+                }
+            }
+            else
+            {
+                goto cleanup;
+            }
+        }
+    }
+
+cleanup:
+
+    if (files)
+        delete[] files;
+
+    if (reads)
+        delete[] reads;
+
+    if (data)
+        delete[] data;
+
+    return result;
 }
 
 /*

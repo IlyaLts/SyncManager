@@ -51,6 +51,7 @@ public:
     bool remove(const QString &path);
     std::optional<hash64_t> checksum64(const QString &path);
     bool compareBinary(const QString first, const QString second);
+    bool compareBinary(const QStringList &paths);
 
     QAtomicInteger<quint64> *deviceRead(hash64_t deviceHash);
     inline int diskUsageResetRemainingTime() const { return m_diskUsageResetTimer.remainingTime(); }
