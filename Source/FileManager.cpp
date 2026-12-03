@@ -138,13 +138,16 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
     QByteArray fromChunk(bufferSize, Qt::Uninitialized);
     QByteArray toChunk(bufferSize, Qt::Uninitialized);
 
+    char *fromChunkData = fromChunk.data();
+    char *toChunkData = toChunk.data();
+
     while (!from.atEnd())
     {
         if (syncApp->syncManager()->quitting())
             return false;
 
-        nFrom = from.read(fromChunk.data(), fromChunk.size());
-        nTo = to.read(toChunk.data(), toChunk.size());
+        nFrom = from.read(fromChunkData, fromChunk.size());
+        nTo = to.read(toChunkData, toChunk.size());
 
         if (nFrom <= 0)
             break;
@@ -163,10 +166,10 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
             QThread::msleep(sleep);
         }
 
-        if (nFrom != nTo || memcmp(fromChunk, toChunk, bufferSize) != 0)
+        if (nFrom != nTo || memcmp(fromChunkData, toChunkData, bufferSize) != 0)
         {
             to.seek(fromPos);
-            to.write(fromChunk, nFrom);
+            to.write(fromChunkData, nFrom);
         }
 
         fromPos += nFrom;
@@ -212,7 +215,8 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
             return false;
     }
 
-    QByteArray chunkSize(bufferSize, Qt::Uninitialized);
+    QByteArray chunk(bufferSize, Qt::Uninitialized);
+    char *chunkData = chunk.data();
     qint64 totalRead = 0;
 
     while (!from.atEnd())
@@ -220,7 +224,7 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
         if (syncApp->syncManager()->quitting())
             return false;
 
-        qint64 in = from.read(chunkSize.data(), chunkSize.size());
+        qint64 in = from.read(chunkData, chunk.size());
 
         if (in <= 0)
             break;
@@ -240,7 +244,7 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
             QThread::msleep(sleep);
         }
 
-        if (in != tempFile.write(chunkSize, in))
+        if (in != tempFile.write(chunkData, in))
             return false;
     }
 
@@ -412,8 +416,13 @@ My benchmarks show that this is up to about 30-40% faster than calculating a che
 
 Using unique_ptr gives me much slower performance in debug mode.
 I haven't tested it in release, but it should be faster there.
-Since I spend most of my time debugging, so I need maximum performance here.
+Since I spend most of my time debugging, I need maximum performance here.
 Therefore, it is better to just use raw pointers.
+
+Also, it is worth mentioning that std::vector<...> gives me much lower access performance
+than just using a raw array pointer. I bet that, in release, the access performance is the same
+as with raw pointers. So, to match the access performance of compareBinary function for two files,
+I had to do it the ugly way by simply using raw pointers.
 
 Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
 ===================
