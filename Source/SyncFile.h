@@ -24,6 +24,8 @@
 #include <QByteArray>
 #include <QDateTime>
 
+class SyncFolder;
+
 /*
 ===========================================================
 
@@ -45,22 +47,24 @@ public:
         Updated = 0x4,
         // Attributes were changed
         AttributesUpdated = 0x8,
+        // File hash was changed
+        ChecksumUpdated = 0x10,
         // A new file that never existed before
-        NewlyAdded = 0x10,
+        NewlyAdded = 0x20,
         // Conflict with files in other folders because the files are different
-        ConflictDetected = 0x20,
+        ConflictDetected = 0x40,
         // Cannot be deleted due to the read-only attribute
-        ReadOnly = 0x40,
+        ReadOnly = 0x80,
         // Scanned during synchronization to help detect hash collisions between files and to optimize memory usage
-        Scanned = 0x80,
+        Scanned = 0x100,
         // Not accessible or cannot be found on the disk due to corruption
-        Corrupted = 0x100,
+        Corrupted = 0x200,
         // The folder content was changed, which prevents this folder from being deleted
-        Precedence = 0x200,
+        Precedence = 0x400,
         // Scheduled for renaming or moving, and must not be copied or deleted
-        Locked = 0x400,
+        Locked = 0x800,
         // The same as Locked, but for internal subfolders in a case-insensitive renamed folder
-        LockedInternally = 0x800
+        LockedInternally = 0x1000
     };
 
     SyncFile(){}
@@ -74,6 +78,7 @@ public:
     inline void setExists(bool value) { setFlag(Exists, value); }
     inline void setUpdated(bool value) { setFlag(Updated, value); }
     inline void setAttributesUpdated(bool value) { setFlag(AttributesUpdated, value); }
+    inline void setChecksumUpdated(bool value) { setFlag(ChecksumUpdated, value); }
     inline void setNewlyAdded(bool value) { setFlag(NewlyAdded, value); }
     inline void setConflictDetected(bool value) { setFlag(ConflictDetected, value); }
     inline void setReadOnly(bool value) { setFlag(ReadOnly, value); }
@@ -91,6 +96,7 @@ public:
     inline bool exists() const { return flag(Exists); }
     inline bool updated() const { return flag(Updated); }
     inline bool attributesUpdated() const { return flag(AttributesUpdated); }
+    inline bool checksumUpdated() const { return flag(ChecksumUpdated); }
     inline bool newlyAdded() const { return flag(NewlyAdded); }
     inline bool conflictDetected() const { return flag(ConflictDetected); }
     inline bool readOnly() const { return flag(ReadOnly); }

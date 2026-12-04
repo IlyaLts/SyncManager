@@ -185,6 +185,7 @@ public:
 
     inline Files &files() { return m_files; };
     inline const Files &files() const { return m_files; };
+    inline const FileChecksums &fileChecksums() const { return m_fileChecksums; };
     inline const FolderRenameList &foldersToRename() const { return m_foldersToRename; };
     inline const FileMoveList &filesToMove() const { return m_filesToMove; };
 

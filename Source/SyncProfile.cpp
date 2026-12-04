@@ -636,7 +636,9 @@ void SyncProfile::checkForChanges()
     checkForRemovedFiles();
 
     if (comparison() == ChecksumComparison)
-        checkForChecksumDifferences();
+        checkChecksumDifferences();
+    else if (comparison() == BinaryComparison)
+        checkBinaryDifferences();
 
     for (auto &folder : folders())
         folder.checkForConflictedFiles();
@@ -803,6 +805,7 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
 {
     std::optional<QDateTime> dateTime;
     std::optional<quint64> size;
+    std::optional<hash64_t> checksum;
 
     for (auto &folder : folders())
     {
@@ -817,10 +820,10 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
         if (fileIt->updated() || fileIt->attributesUpdated())
             return;
 
-        if (fileIt->conflictDetected())
+        if (fileIt->newlyAdded() || fileIt->checksumUpdated())
             return;
 
-        if (fileIt->newlyAdded() || fileIt->corrupted())
+        if (fileIt->conflictDetected() || fileIt->corrupted())
             return;
 
         if (dateTime && dateTime != fileIt->modifiedDate)
@@ -832,6 +835,24 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
             return;
         else
             size = fileIt->size;
+
+        if (fileIt->file() && comparison() == ChecksumComparison)
+        {
+            const auto otherChecksumIt = folder.fileChecksums().constFind(hash);
+
+            if (otherChecksumIt != folder.fileChecksums().cend())
+            {
+                if (checksum)
+                {
+                    if (checksum != *otherChecksumIt)
+                        return;
+                }
+                else
+                {
+                    checksum = *otherChecksumIt;
+                }
+            }
+        }
     }
 
     QMutexLocker locker(&m_filePathsMutex);
@@ -844,6 +865,25 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
     // Also, the minimum capacity for QHash is 64 bytes.
     if (m_filePaths.size() < m_filePaths.capacity() / 2 && m_filePaths.size() > 64)
         m_filePaths.squeeze();
+}
+
+/*
+===================
+SyncProfile::checkChecksums
+===================
+*/
+bool SyncProfile::checkChecksums(const SyncFolder &first, hash64_t firstHash, const SyncFolder &second, hash64_t secondHash) const
+{
+    if (comparison() == ChecksumComparison)
+    {
+        const auto firstIt = first.fileChecksums().constFind(SyncHash(firstHash));
+        const auto secondIt = second.fileChecksums().constFind(SyncHash(secondHash));
+
+        if (firstIt != first.fileChecksums().cend() && secondIt != second.fileChecksums().cend())
+            return *firstIt == *secondIt;
+    }
+
+    return true;
 }
 
 /*
@@ -1200,6 +1240,9 @@ void SyncProfile::checkForMovedFiles()
                 if (!missingFileIt.value()->hasSameSizeAndDate(*newFileIt.value()))
                     continue;
 
+                if (!checkChecksums(*folderIt, missingFileIt.key().data, *folderIt, newFileIt.key().data))
+                    break;
+
                 movedFile = &folderIt->files()[missingFileIt.key()];
                 movedFileHash = missingFileIt.key().data;
                 newFileHash = newFileIt.key().data;
@@ -1253,6 +1296,10 @@ void SyncProfile::checkForMovedFiles()
 
                 // If the file that needs to move and the moved file don't have the same size and modified date
                 if (!fileToMove.hasSameSizeAndDate(*movedFile))
+                    break;
+
+                // If the file hashes differ from each other
+                if (!checkChecksums(*otherFolderIt, movedFileHash, *folderIt, movedFileHash))
                     break;
 
                 abort = false;
@@ -1402,14 +1449,16 @@ void SyncProfile::checkForAddedFiles()
                      // Or if other folders has a new version of a file and our file was removed
                      (!file.exists() && (otherFile.updated() || isTopFolderUpdated(*otherFolderIt, otherFileIt.key().data)))))
                 {
+                    QByteArray path = getFilePath(otherFileIt.key());
+
                     if (otherFile.file())
                     {
                         if (otherFolderIt->hasFileToRemove(otherFileIt.key()))
                             continue;
 
-                        QByteArray to(getFilePath(otherFileIt.key()));
+                        QByteArray to(path);
                         QByteArray from(otherFolderIt->path());
-                        from.append(getFilePath(otherFileIt.key()));
+                        from.append(path);
 
                         folderIt->addFileToCopy(otherFileIt.key(), to, from, otherFile.modifiedDate);
                         folderIt->removeFileToRemove(otherFileIt.key());
@@ -1418,8 +1467,6 @@ void SyncProfile::checkForAddedFiles()
                     {
                         if (otherFolderIt->hasFolderToRemove(otherFileIt.key()))
                             continue;
-
-                        QByteArray path = getFilePath(otherFileIt.key());
 
                         folderIt->addFolderToCreate(otherFileIt.key(), path, otherFile.attributes);
                         folderIt->removeFolderToRemove(otherFileIt.key());
@@ -1545,12 +1592,230 @@ void SyncProfile::checkForRemovedFiles()
 
 /*
 ===================
-SyncProfile::checkForRemovedFiles
+SyncProfile::checkChecksumDifferences
 ===================
 */
-void SyncProfile::checkForChecksumDifferences()
+void SyncProfile::checkChecksumDifferences()
 {
+    DEBUG_SET_TIMER();
 
+    for (auto folderIt = folders().begin(); folderIt != folders().end(); ++folderIt)
+    {
+        if (!folderIt->exists() || !folderIt->bidirectional())
+            continue;
+
+        for (auto otherFolderIt = std::next(folderIt); otherFolderIt != folders().end(); ++otherFolderIt)
+        {
+            if (!otherFolderIt->exists() || !otherFolderIt->bidirectional())
+                continue;
+
+            if (!folderIt->active())
+                break;
+
+            for (Files::iterator otherFileIt = otherFolderIt->files().begin(); otherFileIt != otherFolderIt->files().end(); ++otherFileIt)
+            {
+                syncApp->throttleDown();
+
+                //if (syncApp->syncManager()->quitting() || !active())
+                //    return;
+
+                if (!otherFolderIt->active())
+                    break;
+
+                if (!otherFileIt.value().exists())
+                    continue;
+
+                const SyncFile &file = folderIt->files().value(otherFileIt.key());
+                const SyncFile &otherFile = otherFileIt.value();
+
+                if (file.folder() || otherFile.folder())
+                    continue;
+
+                if (file.conflictDetected() || otherFile.conflictDetected())
+                    continue;
+
+                if (file.corrupted() || otherFile.corrupted())
+                    continue;
+
+                if (file.lockedFully() || otherFile.lockedFully())
+                    continue;
+
+                if (folderIt->hasFileToCopy(otherFileIt.key()))
+                    continue;
+
+                if (folderIt->files().contains(otherFileIt.key()) &&
+                    !checkChecksums(*folderIt, otherFileIt.key().data, *otherFolderIt, otherFileIt.key().data))
+                {
+                    QByteArray path(getFilePath(otherFileIt.key()));
+
+                    if (conflictResolution() == SyncProfile::Automatically)
+                    {
+                        bool alreadyAdded = folderIt->hasFileToCopy(otherFileIt.key());
+                        bool hasNewer = alreadyAdded && folderIt->filesToCopyModifiedDate(otherFileIt.key()) < otherFile.modifiedDate;
+
+                        // Checks for the newest version of a file in case if we have three folders or more
+                        if (alreadyAdded && !hasNewer)
+                            continue;
+
+                        if (file.checksumUpdated() && !otherFile.checksumUpdated())
+                        {
+                            if (otherFolderIt->hasFileToRemove(otherFileIt.key()))
+                                continue;
+
+                            QByteArray to(path);
+                            QByteArray from(otherFolderIt->path());
+                            from.append(path);
+
+                            folderIt->addFileToCopy(otherFileIt.key(), to, from, otherFile.modifiedDate);
+                            folderIt->removeFileToRemove(otherFileIt.key());
+                            continue;
+                        }
+                    }
+
+                    if (conflictResolution() == SyncProfile::RenameBoth)
+                    {
+                        folderIt->addConflictedFileToRename(otherFileIt.key(), path);
+                        folderIt->removeFileToRemove(otherFileIt.key());
+
+                        otherFolderIt->addConflictedFileToRename(otherFileIt.key(), path);
+                        otherFolderIt->removeFileToRemove(otherFileIt.key());
+                    }
+                    // A conflict has detected notification
+                    else
+                    {
+                        QString type("profile_" + name());
+                        QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), path));
+                        syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
+                    }
+
+                    folderIt->files()[otherFileIt.key()].setConflictDetected(true);
+                    otherFolderIt->files()[otherFileIt.key()].setConflictDetected(true);
+                }
+            }
+        }
+    }
+
+    DEBUG_TIMESTAMP("Checked for checksum mismatches.");
+}
+
+/*
+===================
+SyncProfile::checkBinaryDifferences
+===================
+*/
+void SyncProfile::checkBinaryDifferences()
+{
+    DEBUG_SET_TIMER();
+
+    if (folders().size() < 2)
+        return;
+
+    auto folderIt = folders().begin();
+
+    for (auto fileIt = folderIt->files().begin(); fileIt != folderIt->files().end(); ++fileIt)
+    {
+        syncApp->throttleDown();
+
+        //if (syncApp->syncManager()->quitting() || !active())
+        //    return;
+
+        if (!fileIt->file() || fileIt->newlyAdded())
+            continue;
+
+        if (fileIt->updated() || fileIt->attributesUpdated())
+            continue;
+
+        if (fileIt->conflictDetected() || fileIt->corrupted())
+            continue;
+
+        bool skip = false;
+
+        for (auto otherFolderIt = std::next(folders().begin()); otherFolderIt != folders().end(); ++otherFolderIt)
+        {
+            const auto otherFileIt = otherFolderIt->files().constFind(fileIt.key());
+
+            if (otherFileIt == otherFolderIt->files().cend())
+            {
+                skip = true;
+                break;
+            }
+
+            if (!fileIt->file() || fileIt->newlyAdded())
+            {
+                skip = true;
+                break;
+            }
+
+            if (fileIt->updated() || fileIt->attributesUpdated())
+            {
+                skip = true;
+                break;
+            }
+
+            if (fileIt->conflictDetected() || fileIt->corrupted())
+            {
+                skip = true;
+                break;
+            }
+
+        }
+
+        if (skip)
+            continue;
+
+        bool equal;
+        QStringList paths;
+        QByteArray relativePath = getFilePath(fileIt.key());
+
+        if (folders().size() == 2)
+        {
+            QByteArray first(folders().begin()->path());
+            QByteArray second(std::next(folders().end())->path());
+
+            first.append(relativePath);
+            second.append(relativePath);
+
+            equal = syncApp->fileManager()->compareBinary(first, second);
+        }
+        else
+        {
+            for (auto &folder : folders())
+            {
+                paths.emplaceBack(folder.path());
+                paths.last().append(relativePath);
+            }
+
+            equal = syncApp->fileManager()->compareBinary(paths);
+        }
+
+        if (!equal)
+        {
+            for (auto &folder : folders())
+            {
+                auto otherFileIt = folder.files().find(fileIt.key().data);
+
+                if (otherFileIt == folder.files().end())
+                    break;
+
+                if (conflictResolution() == RenameBoth)
+                {
+                    folder.addConflictedFileToRename(otherFileIt.key(), relativePath);
+                    folder.removeFileToRemove(otherFileIt.key());
+                }
+                // A conflict has detected notification
+                else
+                {
+                    QString type("profile_" + name());
+                    QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), relativePath));
+                    syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
+                }
+
+                otherFileIt->setConflictDetected(true);
+            }
+        }
+    }
+
+    DEBUG_TIMESTAMP("Checked for binary mismatches.");
 }
 
 /*

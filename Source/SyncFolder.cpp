@@ -209,7 +209,7 @@ bool SyncFolder::removeFile(const QString &path, bool folder)
 SyncFolder::cleanup
 
 Used by one-way synchronization folders.
-Removes m_files from a synchronization folder that do not exist in other two-way synchronization folders
+Removes files from a synchronization folder that do not exist in other two-way synchronization folders
 ===================
 */
 void SyncFolder::cleanup()
@@ -279,6 +279,7 @@ void SyncFolder::cleanup()
             {
                 removeFile(profile().getFilePath(fileIt.key()), fileIt->folder());
                 fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
+                m_fileChecksums.remove(fileIt.key());
             }
             else
             {
@@ -461,9 +462,14 @@ void SyncFolder::removeNonexistentFiles()
     for (Files::iterator fileIt = m_files.begin(); fileIt != m_files.end();)
     {
         if (!fileIt->exists())
+        {
             fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
+            m_fileChecksums.remove(fileIt.key());
+        }
         else
+        {
             ++fileIt;
+        }
     }
 }
 
@@ -612,6 +618,7 @@ void SyncFolder::checkForCorruptedFiles()
         if (path.isEmpty())
         {
             fileIt = m_files.erase(fileIt);
+            m_fileChecksums.remove(fileIt.key());
             continue;
         }
 
@@ -623,14 +630,15 @@ void SyncFolder::checkForCorruptedFiles()
             QByteArray relativePath(path);
             relativePath.remove(0, m_path.length());
 
-            const SyncFile &file = m_files.value(hash64(relativePath));
-
-            if (file.exists())
+            if (auto it = m_files.constFind(hash64(relativePath)); it != m_files.cend())
             {
-                if (file.corrupted())
-                    corrupted = true;
+                if (it->exists())
+                {
+                    if (it->corrupted())
+                        corrupted = true;
 
-                break;
+                    break;
+                }
             }
         }
 
@@ -640,6 +648,7 @@ void SyncFolder::checkForCorruptedFiles()
         if (!corrupted && fileIt->corrupted())
         {
             fileIt = m_files.erase(fileIt);
+            m_fileChecksums.remove(fileIt.key());
             m_databaseChanged = true;
         }
         else
@@ -698,6 +707,7 @@ void SyncFolder::removeNonexistentFileData()
         {
             m_databaseChanged = true;
             fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
+            m_fileChecksums.remove(fileIt.key());
         }
         else
         {
@@ -942,14 +952,26 @@ int SyncFolder::scanFiles()
             m_databaseChanged = file.corrupted() != corrupted ? true : m_databaseChanged;
             file.setCorrupted(corrupted);
 
-            if (file.file() && !file.updated() && !file.corrupted())
+            if (file.file() && profile().comparison() == SyncProfile::ChecksumComparison)
             {
-                if (profile().checksumComparison())
-                    if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))
+                if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))
+                {
+                    auto it = m_fileChecksums.find(*result);
+
+                    if (it != m_fileChecksums.end())
+                    {
+                        if (*it != *result)
+                            file.setChecksumUpdated(true);
+                    }
+                    else
+                    {
                         m_fileChecksums.emplace(fileHash, *result);
+                    }
+                }
             }
 
-            m_profile->removeUnneededFilePath(fileHash);
+            if (profile().comparison() != SyncProfile::BinaryComparison)
+                m_profile->removeUnneededFilePath(fileHash);
         }
         // If a file is new
         else
@@ -961,6 +983,10 @@ int SyncFolder::scanFiles()
             file->setScanned(true);
             file->setReadOnly(!fileInfo.isWritable());
             file->setCorrupted(!QFileInfo::exists(absoluteFilePath));
+
+            if (file->file() && profile().comparison() == SyncProfile::ChecksumComparison)
+                if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))
+                    m_fileChecksums.emplace(fileHash, *result);
 
             m_databaseChanged = true;
         }
@@ -1188,12 +1214,30 @@ void SyncFolder::moveFiles()
 
             FileManager::setAttribute(toFullPath, fileIt->attributes);
 
-            m_files.remove(hash64(fileIt->fromPath));
+            hash64_t oldHash = hash64(fileIt->fromPath);
+            m_files.remove(oldHash);
             hash64_t hash = hash64(fileIt->toPath);
             auto it = m_files.emplace(hash, SyncFile(false, QFileInfo(toFullPath).lastModified()));
             it->size = QFileInfo(toFullPath).size();
             it->lock();
             fileIt = m_filesToMove.erase(static_cast<FileMoveList::const_iterator>(fileIt));
+
+            if (profile().comparison() == SyncProfile::ChecksumComparison)
+            {
+                auto it = m_fileChecksums.find(oldHash);
+
+                if (it != m_fileChecksums.cend())
+                {
+                    m_fileChecksums.emplace(hash, m_fileChecksums.take(oldHash));
+                }
+                else
+                {
+                    auto checksum = syncApp->fileManager()->checksum64(toFullPath);
+
+                    if (checksum)
+                        m_fileChecksums.emplace(hash, *checksum);
+                }
+            }
         }
         else
         {
@@ -1447,6 +1491,14 @@ void SyncFolder::copyFiles()
 
             if (QFileInfo::exists(parentPath))
                 m_foldersToUpdate.insert(parentPath);
+
+            if (profile().comparison() == SyncProfile::ChecksumComparison)
+            {
+                auto checksum = syncApp->fileManager()->checksum64(toFullPath);
+
+                if (checksum)
+                    m_fileChecksums.emplace(toHash, *checksum);
+            }
         }
         else
         {
@@ -1619,12 +1671,12 @@ void SyncFolder::loadDatabase(const QString &path)
     if (version != DATABASE_VERSION)
         return;
 
+    // File data
     if (stream.readRawData(reinterpret_cast<char *>(&numOfFiles), sizeof(numOfFiles)) != sizeof(numOfFiles))
         return;
 
     m_files.reserve(numOfFiles);
 
-    // File data
     for (qsizetype i = 0; i < numOfFiles; i++)
     {
         const size_t bufSize = sizeof(hash64_t) + sizeof(qint64) + sizeof(qint64) + sizeof(quint8) + sizeof(attributes_t);
@@ -1787,6 +1839,40 @@ void SyncFolder::loadDatabase(const QString &path)
         addFileToRemove(hash64(path), path);
     }
 
+    bool checksum = false;
+
+    if (stream.readRawData(reinterpret_cast<char *>(&checksum), sizeof(checksum)) != sizeof(checksum))
+        return;
+
+    // Checksums
+    if (checksum && profile().comparison() == SyncProfile::ChecksumComparison)
+    {
+        if (stream.readRawData(reinterpret_cast<char *>(&numOfFiles), sizeof(numOfFiles)) != sizeof(numOfFiles))
+            return;
+
+        m_fileChecksums.reserve(numOfFiles);
+
+        for (qsizetype i = 0; i < numOfFiles; i++)
+        {
+            const size_t bufSize = sizeof(hash64_t) + sizeof(hash64_t);
+
+            char buf[bufSize];
+
+            if (stream.readRawData(&buf[0], bufSize) != bufSize)
+                return;
+
+            char *p = buf;
+            hash64_t hash;
+            hash64_t checksum;
+
+            hash = *reinterpret_cast<hash64_t *>(p);
+            p += sizeof(hash64_t);
+            checksum = *reinterpret_cast<hash64_t *>(p);
+
+            m_fileChecksums.emplace(hash, checksum);
+        }
+    }
+
     optimizeMemoryUsage();
     checkForCorruptedFiles();
     checkForConflictedFiles();
@@ -1809,12 +1895,13 @@ void SyncFolder::saveDatabase(const QString &path) const
 
     QDataStream stream(&data);
     short version = DATABASE_VERSION;
-    qsizetype size = m_files.size();
 
     if (stream.writeRawData(reinterpret_cast<char *>(&version), sizeof(version)) != sizeof(version))
         return;
 
     // File data
+    qsizetype size = m_files.size();
+
     if (stream.writeRawData(reinterpret_cast<char *>(&size), sizeof(size)) != sizeof(size))
         return;
 
@@ -1919,6 +2006,35 @@ void SyncFolder::saveDatabase(const QString &path) const
 
     for (const auto &path : m_filesToRemove)
         stream << path;
+
+    bool checksum = profile().comparison() == SyncProfile::ChecksumComparison;
+
+    if (stream.writeRawData(reinterpret_cast<char *>(&checksum), sizeof(checksum)) != sizeof(checksum))
+        return;
+
+    // Checksums
+    if (checksum)
+    {
+        size = m_fileChecksums.size();
+
+        if (stream.writeRawData(reinterpret_cast<char *>(&size), sizeof(size)) != sizeof(size))
+            return;
+
+        for (auto fileIt = m_fileChecksums.begin(); fileIt != m_fileChecksums.end(); fileIt++)
+        {
+            const size_t bufSize = sizeof(hash64_t) + sizeof(hash64_t);
+
+            char buf[bufSize];
+            char *p = buf;
+
+            *reinterpret_cast<hash64_t *>(p) = fileIt.key().data;
+            p += sizeof(hash64_t);
+            *reinterpret_cast<hash64_t *>(p) = fileIt.value();
+
+            if (stream.writeRawData(&buf[0], bufSize) != bufSize)
+                return;
+        }
+    }
 
     data.commit();
 

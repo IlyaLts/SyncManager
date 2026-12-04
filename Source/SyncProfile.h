@@ -187,6 +187,8 @@ public:
     void clearFilePaths();
     void removeUnneededFilePath(hash64_t hash);
 
+    bool checkChecksums(const SyncFolder &first, hash64_t firstHash, const SyncFolder &second, hash64_t secondHash) const;
+
     bool isActive() const;
     bool isAutomatic() const;
     bool isTopFolderUpdated(const SyncFolder &folder, hash64_t hash) const;
@@ -209,7 +211,8 @@ private:
     void checkForMovedFiles();
     void checkForAddedFiles();
     void checkForRemovedFiles();
-    void checkForChecksumDifferences();
+    void checkChecksumDifferences();
+    void checkBinaryDifferences();
     void synchronizeFileAttributes();
 
     std::list<SyncFolder> m_folders;
