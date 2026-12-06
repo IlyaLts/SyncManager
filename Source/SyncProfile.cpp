@@ -1712,107 +1712,110 @@ void SyncProfile::checkBinaryDifferences()
 
     auto folderIt = folders().begin();
 
-    for (auto fileIt = folderIt->files().begin(); fileIt != folderIt->files().end(); ++fileIt)
+    while (folderIt != folders().end())
     {
-        syncApp->throttleDown();
-
-        //if (syncApp->syncManager()->quitting() || !active())
-        //    return;
-
-        if (!fileIt->file() || fileIt->newlyAdded())
-            continue;
-
-        if (fileIt->updated() || fileIt->attributesUpdated())
-            continue;
-
-        if (fileIt->conflictDetected() || fileIt->corrupted())
-            continue;
-
-        bool skip = false;
-
-        for (auto otherFolderIt = std::next(folders().begin()); otherFolderIt != folders().end(); ++otherFolderIt)
+        for (auto fileIt = folderIt->files().begin(); fileIt != folderIt->files().end(); ++fileIt)
         {
-            const auto otherFileIt = otherFolderIt->files().constFind(fileIt.key());
+            syncApp->throttleDown();
 
-            if (otherFileIt == otherFolderIt->files().cend())
-            {
-                skip = true;
+            if (syncApp->syncManager()->quitting())
+                return;
+
+            if (!folderIt->active())
                 break;
-            }
 
             if (!fileIt->file() || fileIt->newlyAdded())
-            {
-                skip = true;
-                break;
-            }
+                continue;
 
             if (fileIt->updated() || fileIt->attributesUpdated())
-            {
-                skip = true;
-                break;
-            }
+                continue;
 
             if (fileIt->conflictDetected() || fileIt->corrupted())
+                continue;
+
+            bool skip = false;
+
+            for (auto otherFolderIt = std::next(folders().begin()); otherFolderIt != folders().end(); ++otherFolderIt)
             {
-                skip = true;
-                break;
+                const auto otherFileIt = otherFolderIt->files().constFind(fileIt.key());
+
+                if (otherFileIt == otherFolderIt->files().cend())
+                {
+                    skip = true;
+                    break;
+                }
+
+                if (!fileIt->file() || fileIt->newlyAdded())
+                {
+                    skip = true;
+                    break;
+                }
+
+                if (fileIt->updated() || fileIt->attributesUpdated())
+                {
+                    skip = true;
+                    break;
+                }
+
+                if (fileIt->conflictDetected() || fileIt->corrupted())
+                {
+                    skip = true;
+                    break;
+                }
+
             }
 
-        }
+            if (skip)
+                continue;
 
-        if (skip)
-            continue;
+            QStringList paths;
+            QByteArray relativePath = getFilePath(fileIt.key());
 
-        bool equal;
-        QStringList paths;
-        QByteArray relativePath = getFilePath(fileIt.key());
-
-        if (folders().size() == 2)
-        {
-            QByteArray first(folders().begin()->path());
-            QByteArray second(std::next(folders().end())->path());
-
-            first.append(relativePath);
-            second.append(relativePath);
-
-            equal = syncApp->fileManager()->compareBinary(first, second);
-        }
-        else
-        {
             for (auto &folder : folders())
             {
+                if (!folder.active())
+                    continue;
+
                 paths.emplaceBack(folder.path());
                 paths.last().append(relativePath);
             }
 
-            equal = syncApp->fileManager()->compareBinary(paths);
-        }
-
-        if (!equal)
-        {
-            for (auto &folder : folders())
+            if (!syncApp->fileManager()->compareBinary(paths))
             {
-                auto otherFileIt = folder.files().find(fileIt.key().data);
-
-                if (otherFileIt == folder.files().end())
-                    break;
-
-                if (conflictResolution() == RenameBoth)
+                for (auto &folder : folders())
                 {
-                    folder.addConflictedFileToRename(otherFileIt.key(), relativePath);
-                    folder.removeFileToRemove(otherFileIt.key());
-                }
-                // A conflict has detected notification
-                else
-                {
-                    QString type("profile_" + name());
-                    QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), relativePath));
-                    syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
-                }
+                    if (!folder.active())
+                        continue;
 
-                otherFileIt->setConflictDetected(true);
+                    auto otherFileIt = folder.files().find(fileIt.key().data);
+
+                    if (otherFileIt == folder.files().end())
+                        break;
+
+                    if (conflictResolution() == RenameBoth)
+                    {
+                        folder.addConflictedFileToRename(otherFileIt.key(), relativePath);
+                        folder.removeFileToRemove(otherFileIt.key());
+                    }
+                    else
+                    {
+                        QString type("profile_" + name());
+                        QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), relativePath));
+                        syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
+                    }
+
+                    otherFileIt->setConflictDetected(true);
+                }
             }
         }
+
+        if (!folderIt->active())
+        {
+            folderIt++;
+            continue;
+        }
+
+        break;
     }
 
     DEBUG_TIMESTAMP("Checked for binary mismatches.");

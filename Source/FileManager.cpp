@@ -358,7 +358,7 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
 ===================
 FileManager::compareBinary
 
-My benchmarks show that this is up to about 30-40% faster than calculating a checksum.
+My benchmarks show that this is up to about 20-30% faster than calculating a checksum.
 
 Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
 ===================
@@ -412,7 +412,7 @@ bool FileManager::compareBinary(const QString first, const QString second)
 ===================
 FileManager::compareBinary
 
-My benchmarks show that this is up to about 30-40% faster than calculating a checksum.
+My benchmarks show that this is up to about 20-30% faster than calculating a checksum.
 
 Using unique_ptr gives me much slower performance in debug mode.
 I haven't tested it in release, but it should be faster there.
@@ -423,6 +423,9 @@ Also, it is worth mentioning that std::vector<...> gives me much lower access pe
 than just using a raw array pointer. I bet that, in release, the access performance is the same
 as with raw pointers. So, to match the access performance of compareBinary function for two files,
 I had to do it the ugly way by simply using raw pointers.
+
+There is probably a much better approach to this problem like using all of the above and
+debug under profile mode, but I didn't have enough time to check this out.
 
 Using QByteArray::data() tanks performance, so it is better to use a pointer to data instead.
 ===================

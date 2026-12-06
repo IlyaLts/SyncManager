@@ -970,6 +970,10 @@ int SyncFolder::scanFiles()
                 }
             }
 
+            // Turns out that scanning files and checking binaries at the same time
+            // didn't work well. The synchronization time is even longer than checksum
+            // comparison. So, it is better to check binaries at the end of synchronization.
+            // The downside here is that we consume more memory for synchronization.
             if (profile().comparison() != SyncProfile::BinaryComparison)
                 m_profile->removeUnneededFilePath(fileHash);
         }
