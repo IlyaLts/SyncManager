@@ -617,8 +617,8 @@ void SyncFolder::checkForCorruptedFiles()
         // Such a file doesn't exist in all sync folders
         if (path.isEmpty())
         {
-            fileIt = m_files.erase(fileIt);
             m_fileChecksums.remove(fileIt.key());
+            fileIt = m_files.erase(fileIt);
             continue;
         }
 
@@ -956,7 +956,7 @@ int SyncFolder::scanFiles()
             {
                 if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))
                 {
-                    auto it = m_fileChecksums.find(*result);
+                    auto it = m_fileChecksums.find(fileHash);
 
                     if (it != m_fileChecksums.end())
                     {

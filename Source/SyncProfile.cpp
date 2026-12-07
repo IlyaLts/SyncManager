@@ -879,8 +879,17 @@ bool SyncProfile::checkChecksums(const SyncFolder &first, hash64_t firstHash, co
         const auto firstIt = first.fileChecksums().constFind(SyncHash(firstHash));
         const auto secondIt = second.fileChecksums().constFind(SyncHash(secondHash));
 
-        if (firstIt != first.fileChecksums().cend() && secondIt != second.fileChecksums().cend())
-            return *firstIt == *secondIt;
+        if (firstIt == first.fileChecksums().cend() || secondIt == second.fileChecksums().cend())
+            return true;
+
+        if (*firstIt != *secondIt)
+            return false;
+
+        const auto firstFile = first.files().constFind(SyncHash(firstHash));
+        const auto secondFile = second.files().constFind(SyncHash(secondHash));
+
+        if (firstFile->checksumUpdated() || secondFile->checksumUpdated())
+            return false;
     }
 
     return true;
@@ -1604,9 +1613,9 @@ void SyncProfile::checkChecksumDifferences()
         if (!folderIt->exists() || !folderIt->bidirectional())
             continue;
 
-        for (auto otherFolderIt = std::next(folderIt); otherFolderIt != folders().end(); ++otherFolderIt)
+        for (auto otherFolderIt = folders().begin(); otherFolderIt != folders().end(); ++otherFolderIt)
         {
-            if (!otherFolderIt->exists() || !otherFolderIt->bidirectional())
+            if (folderIt == otherFolderIt || !otherFolderIt->exists() || !otherFolderIt->bidirectional())
                 continue;
 
             if (!folderIt->active())
@@ -1616,8 +1625,8 @@ void SyncProfile::checkChecksumDifferences()
             {
                 syncApp->throttleDown();
 
-                //if (syncApp->syncManager()->quitting() || !active())
-                //    return;
+                if (syncApp->syncManager()->quitting())
+                    return;
 
                 if (!otherFolderIt->active())
                     break;
@@ -1625,39 +1634,43 @@ void SyncProfile::checkChecksumDifferences()
                 if (!otherFileIt.value().exists())
                     continue;
 
-                const SyncFile &file = folderIt->files().value(otherFileIt.key());
-                const SyncFile &otherFile = otherFileIt.value();
-
-                if (file.folder() || otherFile.folder())
+                if (otherFolderIt->hasFileToCopy(otherFileIt.key()))
                     continue;
 
-                if (file.conflictDetected() || otherFile.conflictDetected())
+                auto fileIt = folderIt->files().find(otherFileIt.key());
+
+                if (fileIt == folderIt->files().end())
                     continue;
 
-                if (file.corrupted() || otherFile.corrupted())
+                if (fileIt->folder() || otherFileIt->folder())
                     continue;
 
-                if (file.lockedFully() || otherFile.lockedFully())
+                if (otherFileIt->conflictDetected())
+                    continue;
+
+                if (fileIt->corrupted() || otherFileIt->corrupted())
+                    continue;
+
+                if (fileIt->lockedFully() || otherFileIt->lockedFully())
                     continue;
 
                 if (folderIt->hasFileToCopy(otherFileIt.key()))
                     continue;
 
-                if (folderIt->files().contains(otherFileIt.key()) &&
-                    !checkChecksums(*folderIt, otherFileIt.key().data, *otherFolderIt, otherFileIt.key().data))
+                if (!checkChecksums(*folderIt, otherFileIt.key().data, *otherFolderIt, otherFileIt.key().data))
                 {
                     QByteArray path(getFilePath(otherFileIt.key()));
 
                     if (conflictResolution() == SyncProfile::Automatically)
                     {
                         bool alreadyAdded = folderIt->hasFileToCopy(otherFileIt.key());
-                        bool hasNewer = alreadyAdded && folderIt->filesToCopyModifiedDate(otherFileIt.key()) < otherFile.modifiedDate;
+                        bool hasNewer = alreadyAdded && otherFileIt->checksumUpdated();
 
                         // Checks for the newest version of a file in case if we have three folders or more
                         if (alreadyAdded && !hasNewer)
                             continue;
 
-                        if (file.checksumUpdated() && !otherFile.checksumUpdated())
+                        if (fileIt->checksumUpdated() && !otherFileIt->checksumUpdated())
                         {
                             if (otherFolderIt->hasFileToRemove(otherFileIt.key()))
                                 continue;
@@ -1666,7 +1679,7 @@ void SyncProfile::checkChecksumDifferences()
                             QByteArray from(otherFolderIt->path());
                             from.append(path);
 
-                            folderIt->addFileToCopy(otherFileIt.key(), to, from, otherFile.modifiedDate);
+                            folderIt->addFileToCopy(otherFileIt.key(), to, from, otherFileIt->modifiedDate);
                             folderIt->removeFileToRemove(otherFileIt.key());
                             continue;
                         }
@@ -1688,8 +1701,11 @@ void SyncProfile::checkChecksumDifferences()
                         syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
                     }
 
-                    folderIt->files()[otherFileIt.key()].setConflictDetected(true);
-                    otherFolderIt->files()[otherFileIt.key()].setConflictDetected(true);
+                    if (fileIt->checksumUpdated())
+                        fileIt->setConflictDetected(true);
+
+                    if (otherFileIt->checksumUpdated())
+                        otherFileIt->setConflictDetected(true);
                 }
             }
         }
