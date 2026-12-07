@@ -29,14 +29,6 @@ You can control when SyncManager performs its synchronization using one of three
 - **Automatic (Adaptive)** - *This is a smart, automatic mode. SyncManager learns the average time it takes to synchronize your files and uses that to determine the next synchronization interval. This interval is multiplied by a user-defined frequency multiplier. The minimum interval is 1 second.*
 - **Automatic (Fixed)** - *This is a simple, scheduled mode. SyncManager will synchronize your files at a specific, regular time interval that you set.*
 
-### Change Detection Order
-SyncManager uses sophisticated algorithms to detect changes since the last synchronization to determine which files and folders must be synchronized in the following order:
-1. **File attribute changes**
-1. **Case-changed folders** - *(e.g., "MyFolder" to "myfolder"*)
-1. **Moved or renamed files** - *(Including case changes (e.g., "FILE.txt" to "file.txt")*)
-1. **New additions and file changes**
-1. **Deleted files and folders**
-
 ### Detection of Case-Changed Folders
 #### *(Only for case-insensitive systems)*
 Since SyncManager doesn't store the original paths of files in a database, it relies on a filepath comparison-based approach between synchronization folders to detect case changes in folder names. It compares the current filename of a newly renamed folder in one location with the corresponding folder's filenames in other locations (if they exist), checking for differences in case naming. If a difference is found, SyncManager considers the case of the folder was changed and renames folders accordingly, matching the folder's filename in the source location.
@@ -47,15 +39,18 @@ SyncManager uses a clever method to determine if a file was moved or renamed. Th
 ### File Delta Copying
 While standard file synchronization replaces a destination file with an entirely new copy of the source file, delta synchronization utilizes a more efficient block-level approach. It only synchronizes the specific blocks of data that were actually changed. Once the synchronization is complete, the destination file is overwritten, and older versions of that file cannot be recovered. This could be ideal for synchronizing large files, as it significantly reduces wear and tear on your storage drives.
 
-### Synchronization Order
-Based on the changes detected, SyncManager performs the synchronization operations in the following order:
-1. **Synchronizes file attributes**
-1. **Renames case-changed folders**
-1. **Renames and moves files**
-1. **Removes deleted folders**
-1. **Removes deleted files**
-1. **Creates new folders**
-1. **Copies new or modified files**
+### Comparison Modes
+Sometimes file metadata is the same, but its content doesn't match due to data corruption, bit rot, or some other reasons. Content comparison helps to catch such changes using the following options:
+- **Checksum Comparison** - *Calculates and compares file hashes to detect differences, and saves them to the database for future comparison.*
+- **Binary Comparison** - *Reads and compares files in multi-byte chunks as fast as possible to verify exact contents.*
+
+Additional comparison between options:
+|  | Checksum Comparison | Binary Comparison | 
+| --- | --- | --- |
+| Performance | 20-30% Slower | Faster |
+| Memory usage | Same | Uses additional memory |
+| Database size | 50% Bigger | Same |
+| Automatic conflict resolution | Can detect and re-copy good copies to replace files whose checksums differ | None |
 
 ### Deletion Modes
 When SyncManager needs to synchronize a file from one location to another but finds an older version of the file in the destination, it must delete the existing file first. You can choose how it handles these deletions:
@@ -86,6 +81,7 @@ You can prevent certain files from being synchronized using SyncManager's filter
 - **Exclude** - *(Files that match your criteria will be ignored and not synchronized)*
 - **Ignore System Files** - *(Prevents hidden OS-level files from being synchronized)*
 - **Ignore Hidden Files** - *(Prevents files and folders hidden by the operating system or prefixed with a dot (on Linux) from being synchronized)*
+- **Ignore Empty Folders** - *(Prevents empty folders or subfolders from being synchronized)*
 
 ### Database Location
 SyncManager stores a database file to keep track of your files for future synchronizations. You can choose where this database is saved:
@@ -105,7 +101,25 @@ If the automatic option is used, then SyncManager has clear rules to resolve the
 
 ### Indicators
 - Fully synchronized.
-- Partially synchronized. Some files could not be synchronized due to various reasons, such as being opened by another program or insufficient disk space.
+- Partially synchronized. Some files could not be synchronized due to various reasons, such as conflicts, being opened by another program, or insufficient disk space.
 - Files are currently being synchronized.
 - Synchronization is paused.
 - The folder cannot be accessed or is unavailable for synchronization.
+
+### Change Detection Order
+SyncManager uses sophisticated algorithms to detect changes since the last synchronization to determine which files and folders must be synchronized in the following order:
+1. **File attribute changes**
+1. **Case-changed folders** - *(e.g., "MyFolder" to "myfolder"*)
+1. **Moved or renamed files** - *(Including case changes (e.g., "FILE.txt" to "file.txt")*)
+1. **New additions and file changes**
+1. **Deleted files and folders**
+
+### Synchronization Order
+Based on the changes detected, SyncManager performs the synchronization operations in the following order:
+1. **Synchronizes file attributes**
+1. **Renames case-changed folders**
+1. **Renames and moves files**
+1. **Removes deleted folders**
+1. **Removes deleted files**
+1. **Creates new folders**
+1. **Copies new or modified files**
