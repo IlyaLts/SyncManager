@@ -80,7 +80,7 @@ void SyncProfile::loadSettings()
     setDetectMovedFiles(settings.value(keyName + "DetectMovedFiles", true).toBool());
     setDeltaCopying(settings.value(keyName + "DeltaCopying", false).toBool());
     setComparison(static_cast<Comparison>(settings.value(keyName + "Comparison", NoComparison).toInt()));
-    setDeletionMode(static_cast<DeletionMode>(settings.value(keyName + "DeletionMode", MoveToTrash).toInt()));
+    setDeletionMode(static_cast<DeletionMode>(settings.value(keyName + "DeletionMode", Versioning).toInt()));
     setVersioningFormat(static_cast<VersioningFormat>(settings.value(keyName + "VersioningFormat", FolderTimestamp).toInt()));
     setVersioningLocation(static_cast<VersioningLocation>(settings.value(keyName + "VersioningLocation", LocallyNextToFolder).toInt()));
     setVersioningPath(settings.value(keyName + "VersioningPath", "").toString());
