@@ -952,6 +952,7 @@ int SyncFolder::scanFiles()
             m_databaseChanged = file.corrupted() != corrupted ? true : m_databaseChanged;
             file.setCorrupted(corrupted);
 
+            // Checksum update
             if (file.file() && profile().comparison() == SyncProfile::ChecksumComparison)
             {
                 if (auto result = syncApp->fileManager()->checksum64(absoluteFilePath))

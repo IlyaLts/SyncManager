@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>Игнорировать пустые папки</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>Сравнение контрольных сумм</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>Бинарное сравнение</translation>
+        </message>
     </context>
 </TS>

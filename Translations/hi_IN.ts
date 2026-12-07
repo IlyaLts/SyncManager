@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>खाली फ़ोल्डरों को अनदेखा करें</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>चेकसम तुलना</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>बाइनरी तुलना</translation>
+        </message>
     </context>
 </TS>

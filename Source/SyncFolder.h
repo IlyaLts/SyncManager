@@ -197,7 +197,13 @@ private:
     void saveDatabase(const QString &path) const;
 
     Files m_files;
+
+    // I'm not sure if I should move checksum inside SyncFile or not
+    // because checksum comparison will not be used very often, so not moving
+    // it will help to cut approximately 8-10 Mb of RAM per 1 mln of files
+    // when checksum comparison is not enabled.
     FileChecksums m_fileChecksums;
+
     ConflictedFileRenameList m_conflictedFilesToRename;
     FolderRenameList m_foldersToRename;
     FileMoveList m_filesToMove;

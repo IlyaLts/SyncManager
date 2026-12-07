@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>空のフォルダーを無視する</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>チェックサム比較</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>バイナリ比較</translation>
+        </message>
     </context>
 </TS>

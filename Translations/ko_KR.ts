@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>빈 폴더 무시</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>체크섬 비교</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>바이너리 비교</translation>
+        </message>
     </context>
 </TS>

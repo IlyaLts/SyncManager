@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>Boş Klasörleri Yoksay</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>Sağlama Toplamı Karşılaştırması</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>İkili Karşılaştırma</translation>
+        </message>
     </context>
 </TS>

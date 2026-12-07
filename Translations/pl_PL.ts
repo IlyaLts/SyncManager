@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>Ignoruj puste foldery</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>Porównanie sum kontrolnych</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>Porównanie binarne</translation>
+        </message>
     </context>
 </TS>

@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>忽略空文件夹</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>校验和比较</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>二进制比较</translation>
+        </message>
     </context>
 </TS>

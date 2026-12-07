@@ -591,5 +591,13 @@
             <source>Ignore Empty Folders</source>
             <translation>Ignorer tomme mapper</translation>
         </message>
+        <message>
+            <source>Checksum Comparison</source>
+            <translation>Kontrolsumsammenligning</translation>
+        </message>
+        <message>
+            <source>Binary Comparison</source>
+            <translation>Binær sammenligning</translation>
+        </message>
     </context>
 </TS>
