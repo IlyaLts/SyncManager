@@ -782,16 +782,13 @@ bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absol
         }
     }
 
-    QByteArray filePath(absoluteFilePath);
-    filePath.remove(0, path().size());
-
     // Excludes system files
     if (m_profile->ignoreSystemFiles())
         if (hasMatch(systemDirList, absoluteFilePath, caseSensitive()))
             return true;
 
     // Excludes unwanted files
-    if (hasMatch(m_profile->excludeList(), filePath, caseSensitive()))
+    if (hasMatch(m_profile->excludeList(), fileInfo.fileName(), caseSensitive()))
         return true;
 
     return false;
