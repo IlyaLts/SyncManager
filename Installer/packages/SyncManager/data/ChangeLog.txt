@@ -1,4 +1,15 @@
 ==========================
+2.6 - Dec 8, 2026
+==========================
+- Added checksum and binary comparison.
+- Added ignoring empty folders option.
+- Optimizations for file copying with disk transfer limits.
+- Fixed an issue where excluded files were synchronized in folders.
+- Fixed an issue where files sometimes failed to synchronize properly due to a regression.
+- Fixed new profiles not having default settings.
+- Changed to use versioning deletion mode by default.
+
+==========================
 2.5 - Oct 4, 2026
 ==========================
 - Added controllable conflict resolution modes.
