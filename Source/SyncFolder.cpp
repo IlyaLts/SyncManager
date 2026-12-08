@@ -966,6 +966,7 @@ int SyncFolder::scanFiles()
                     }
                     else
                     {
+                        m_databaseChanged = true;
                         m_fileChecksums.emplace(fileHash, *result);
                     }
                 }
