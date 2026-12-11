@@ -69,6 +69,7 @@ public:
 
 private Q_SLOTS:
 
+    void throttleDown(QAtomicInteger<quint64> *read);
     void resetUsedDevices();
 
 private:

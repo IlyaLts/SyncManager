@@ -63,8 +63,8 @@ FileManager::~FileManager
 */
 FileManager::~FileManager()
 {
-    qDeleteAll(m_deviceReads);
     saveSettings();
+    qDeleteAll(m_deviceReads);
 }
 
 /*
@@ -92,6 +92,10 @@ void FileManager::saveSettings() const
 /*
 ===================
 FileManager::copyNative
+
+Copy a file using a native Qt function that may use
+a native OS-dependent function that can copy files faster.
+Does not support disk usage limit or CPU throttling.
 ===================
 */
 bool FileManager::copyNative(const QString &path, const QString &newPath)
@@ -116,11 +120,13 @@ bool FileManager::copyNative(const QString &path, const QString &newPath)
 /*
 ===================
 FileManager::copyDelta
+
+Copies files or only data chunks that differ.
+Supports disk usage limit or CPU throttling.
 ===================
 */
 bool FileManager::copyDelta(const QString &path, const QString &newPath)
 {
-    auto deviceRead = *FileManager::deviceRead(hash64(QStorageInfo(newPath).device()));
     QFile from(path);
 
     if(!from.open(QFile::ReadOnly))
@@ -131,8 +137,8 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
     if (!to.open(QFile::ReadWrite))
         return false;
 
-    qint64 nFrom;
-    qint64 nTo;
+    qint64 readFrom;
+    qint64 readTo;
     qint64 fromPos = 0;
     qint64 toPos = 0;
     QByteArray fromChunk(bufferSize, Qt::Uninitialized);
@@ -141,39 +147,40 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
     char *fromChunkData = fromChunk.data();
     char *toChunkData = toChunk.data();
 
+    QAtomicInteger<quint64> *deviceReadFrom = FileManager::deviceRead(hash64(QStorageInfo(path).device()));
+    QAtomicInteger<quint64> *deviceReadTo = FileManager::deviceRead(hash64(QStorageInfo(newPath).device()));
+
     while (!from.atEnd())
     {
         if (syncApp->syncManager()->quitting())
             return false;
 
-        nFrom = from.read(fromChunkData, fromChunk.size());
-        nTo = to.read(toChunkData, toChunk.size());
+        readFrom = from.read(fromChunkData, fromChunk.size());
+        readTo = to.read(toChunkData, toChunk.size());
 
-        if (nFrom <= 0)
+        if (readFrom <= 0)
             break;
 
-        deviceRead += nFrom + nTo;
+        *deviceReadFrom += readFrom;
+        *deviceReadTo += readTo;
 
         syncApp->throttleDown();
+        throttleDown(deviceReadFrom);
+        throttleDown(deviceReadTo);
 
-        while (m_maxDiskTransferRate && deviceRead >= m_maxDiskTransferRate && !syncApp->syncManager()->quitting())
-        {
-            int sleep = diskUsageResetRemainingTime();
-
-            if (sleep < 0)
-                sleep = 0;
-
-            QThread::msleep(sleep);
-        }
-
-        if (nFrom != nTo || memcmp(fromChunkData, toChunkData, bufferSize) != 0)
+        if (readFrom != readTo || memcmp(fromChunkData, toChunkData, bufferSize) != 0)
         {
             to.seek(fromPos);
-            to.write(fromChunkData, nFrom);
+
+            if (readFrom != to.write(fromChunkData, readFrom))
+                return false;
+
+            *deviceReadTo += readFrom;
+            throttleDown(deviceReadTo);
         }
 
-        fromPos += nFrom;
-        toPos += nTo;
+        fromPos += readFrom;
+        toPos += readTo;
     }
 
     // Trims trailing data from the destination if the source file has less data
@@ -191,11 +198,13 @@ bool FileManager::copyDelta(const QString &path, const QString &newPath)
 /*
 ===================
 FileManager::copyManual
+
+Copy a file using a custom implementation that
+supports disk usage limit or CPU throttling.
 ===================
 */
 bool FileManager::copyManual(const QString &path, const QString &newPath)
 {
-    auto deviceRead = *FileManager::deviceRead(hash64(QStorageInfo(newPath).device()));
     QFile from(path);
 
     if(!from.open(QFile::ReadOnly))
@@ -215,6 +224,8 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
             return false;
     }
 
+    QAtomicInteger<quint64> *deviceReadFrom = FileManager::deviceRead(hash64(QStorageInfo(path).device()));
+    QAtomicInteger<quint64> *deviceReadTo = FileManager::deviceRead(hash64(QStorageInfo(newPath).device()));
     QByteArray chunk(bufferSize, Qt::Uninitialized);
     char *chunkData = chunk.data();
     qint64 totalRead = 0;
@@ -224,28 +235,22 @@ bool FileManager::copyManual(const QString &path, const QString &newPath)
         if (syncApp->syncManager()->quitting())
             return false;
 
-        qint64 in = from.read(chunkData, chunk.size());
+        qint64 read = from.read(chunkData, chunk.size());
 
-        if (in <= 0)
+        if (read <= 0)
             break;
 
-        totalRead += in;
-        deviceRead += in;
+        totalRead += read;
+        *deviceReadFrom += read;
 
         syncApp->throttleDown();
+        throttleDown(deviceReadFrom);
 
-        while (m_maxDiskTransferRate && deviceRead >= m_maxDiskTransferRate && !syncApp->syncManager()->quitting())
-        {
-            int sleep = diskUsageResetRemainingTime();
-
-            if (sleep < 0)
-                sleep = 0;
-
-            QThread::msleep(sleep);
-        }
-
-        if (in != tempFile.write(chunkData, in))
+        if (read != tempFile.write(chunkData, read))
             return false;
+
+        *deviceReadTo += read;
+        throttleDown(deviceReadTo);
     }
 
     if (totalRead != from.size())
@@ -742,11 +747,31 @@ std::optional<bool> FileManager::caseSensitive(const QString &path)
 
 /*
 ===================
+FileManager::throttleDown
+
+Disk usage throttling
+===================
+*/
+void FileManager::throttleDown(QAtomicInteger<quint64> *read)
+{
+    while (m_maxDiskTransferRate && *read >= m_maxDiskTransferRate && !syncApp->syncManager()->quitting())
+    {
+        int sleep = diskUsageResetRemainingTime();
+
+        if (sleep < 0)
+            sleep = 0;
+
+        QThread::msleep(sleep);
+    }
+}
+
+/*
+===================
 FileManager::resetUsedDevices
 ===================
 */
 void FileManager::resetUsedDevices()
 {
     for (auto &device : m_deviceReads)
-        device = 0;
+        *device = 0;
 }
