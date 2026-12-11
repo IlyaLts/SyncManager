@@ -326,23 +326,29 @@ std::optional<hash64_t> FileManager::checksum64(const QString &path)
         return std::nullopt;
     }
 
+    QAtomicInteger<quint64> *deviceRead = FileManager::deviceRead(hash64(QStorageInfo(path).device()));
     QByteArray buffer(bufferSize, Qt::Uninitialized);
     char *data = buffer.data();
-    qint64 bytesRead;
+    qint64 read;
 
     while (1)
     {
-        bytesRead = file.read(data, bufferSize);
+        read = file.read(data, bufferSize);
 
-        if (bytesRead > 0)
+        *deviceRead += read;
+
+        syncApp->throttleDown();
+        throttleDown(deviceRead);
+
+        if (read > 0)
         {
-            if (XXH3_64bits_update(state, data, static_cast<size_t>(bytesRead)) == XXH_ERROR)
+            if (XXH3_64bits_update(state, data, static_cast<size_t>(read)) == XXH_ERROR)
             {
                 XXH3_freeState(state);
                 return std::nullopt;
             }
         }
-        else if (bytesRead == 0)
+        else if (read == 0)
         {
             break;
         }
@@ -391,10 +397,20 @@ bool FileManager::compareBinary(const QString first, const QString second)
     qint64 firstRead;
     qint64 secondRead;
 
+    QAtomicInteger<quint64> *firstDeviceRead = FileManager::deviceRead(hash64(QStorageInfo(first).device()));
+    QAtomicInteger<quint64> *secondDeviceRead = FileManager::deviceRead(hash64(QStorageInfo(second).device()));
+
     while (1)
     {
         firstRead = firstFile.read(firstData, bufferSize);
         secondRead = secondFile.read(secondData, bufferSize);
+
+        *firstDeviceRead += firstRead;
+        *secondDeviceRead += secondRead;
+
+        syncApp->throttleDown();
+        throttleDown(firstDeviceRead);
+        throttleDown(secondDeviceRead);
 
         if (firstRead > 0 && secondRead > 0)
         {
@@ -442,6 +458,7 @@ bool FileManager::compareBinary(const QStringList &paths)
     qint64 *reads = nullptr;
     char **data = nullptr;
     std::vector<QByteArray> buffers(paths.size(), QByteArray(bufferSize, Qt::Uninitialized));
+    QAtomicInteger<quint64> **deviceReads = nullptr;
 
     if (paths.size() < 2)
         goto cleanup;
@@ -464,11 +481,13 @@ bool FileManager::compareBinary(const QStringList &paths)
 
     data = new char *[paths.size()];
     reads = new qint64[paths.size()];
+    deviceReads = new QAtomicInteger<quint64> *[paths.size()];
 
     for (int i = 0; i < paths.size(); i++)
     {
         data[i] = buffers[i].data();
         reads[i] = 0;
+        deviceReads[i] = FileManager::deviceRead(hash64(QStorageInfo(paths[i]).device()));
     }
 
     while (1)
@@ -476,6 +495,9 @@ bool FileManager::compareBinary(const QStringList &paths)
         for (int i = 0; i < paths.size(); i++)
         {
             reads[i] = files[i].read(data[i], bufferSize);
+
+            *deviceReads[i] += reads[i];
+            throttleDown(deviceReads[i]);
 
             if (reads[i] > 0)
             {
@@ -499,6 +521,8 @@ bool FileManager::compareBinary(const QStringList &paths)
                 goto cleanup;
             }
         }
+
+        syncApp->throttleDown();
     }
 
 cleanup:
@@ -511,6 +535,9 @@ cleanup:
 
     if (data)
         delete[] data;
+
+    if (deviceReads)
+        delete[] deviceReads;
 
     return result;
 }
