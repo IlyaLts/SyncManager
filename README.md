@@ -14,7 +14,7 @@
 | Can detect renamed and moved files | Filtering by name or file size |
 | Works in the system tray | Launches on startup |
 | Fast synchronization | Lightweight and portable |
-| Keeps memory usage as low as possible | Can detect corrupted files |
+| Can detect corrupted files | Checksum and binary comparison |
 
 # Why This Was Created
 Files are priceless and can easily be lost due to disk failure, sudden file corruption, or other causes. Yes, it is possible to store backups on some cloud services, but there are restrictions on how many files you can store, and there's no guarantee those files won't get modified or deleted. So, the only solution here is to take care of business yourself by storing files on several disks and constantly synchronizing them.
