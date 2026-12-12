@@ -733,8 +733,10 @@ void SyncFolder::remove()
 SyncFolder::shouldFilter
 ===================
 */
-bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absoluteFilePath, QStringList &systemDirList, qint64 fileSize)
+bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absoluteFilePath, QStringList &systemDirList)
 {
+    qint64 fileSize = fileInfo.size();
+
     // Skips system files
     if (m_profile->ignoreSystemFiles() && FileManager::isSystem(absoluteFilePath))
     {
@@ -832,7 +834,7 @@ int SyncFolder::scanFiles()
         qint64 fileSize = fileInfo.isSymLink() ? 0 : fileInfo.size();
         deviceRead += fileSize;
 
-        if (shouldFilter(fileInfo, absoluteFilePath, systemDirList, fileSize))
+        if (shouldFilter(fileInfo, absoluteFilePath, systemDirList))
             continue;
 
         // Skips empty folders
@@ -855,7 +857,7 @@ int SyncFolder::scanFiles()
                 if (fileInfo.isDir())
                     continue;
 
-                if (shouldFilter(fileInfo, fileInfo.filePath().toUtf8(), systemDirList, fileSize))
+                if (shouldFilter(fileInfo, fileInfo.filePath().toUtf8(), systemDirList))
                     continue;
 
                 empty = false;

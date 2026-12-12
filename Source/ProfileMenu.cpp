@@ -68,16 +68,19 @@ void ProfileMenu::updateStates()
     ignoreHiddenFilesAction->setChecked(profile->ignoreHiddenFiles());
     ignoreEmptyFoldersAction->setChecked(profile->ignoreEmptyFolders());
 
-    /*
-    increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
-    deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
-    versioningFormatMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-    versioningLocationMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-    filteringMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-    */
+    // Fixes the menu being shown automatically upon creation when call setVisible()
+    // Might not be the best fix, but whatever
+    if (syncApp->initiated())
+    {
+        increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+        syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+        decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+        fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
+        deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
+        versioningFormatMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
+        versioningLocationMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
+        filteringMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
+    }
 }
 
 /*

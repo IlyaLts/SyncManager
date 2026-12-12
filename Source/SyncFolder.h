@@ -119,7 +119,7 @@ public:
     void removeNonexistentFileData();
     void remove();
 
-    bool shouldFilter(const QFileInfo &fileInfo, const QByteArray &absoluteFilePath, QStringList &systemDirList, qint64 fileSize);
+    bool shouldFilter(const QFileInfo &fileInfo, const QByteArray &absoluteFilePath, QStringList &systemDirList);
     int scanFiles();
 
     void renameConflictedFiles();
