@@ -43,8 +43,6 @@
 
 #define PRESERVE_MODIFICATION_DATE_ON_LINUX
 
-constexpr quint64 updateTime = 40;
-
 extern Language defaultLanguage;
 extern Language languages[];
 
@@ -75,14 +73,14 @@ public:
     void setLanguage(QLocale::Language language);
     void setTrayVisible(bool visible);
     void setLaunchOnStartup(bool enable);
-    void setCheckForUpdates(bool enable);
+    void setCheckingForUpdates(bool enable);
     void setMaxCpuUsage(float percentage);
 
     inline bool initiated() const { return m_initiated; }
     inline QLocale::Language language() const { return m_language; }
     inline bool trayVisible() const { return m_trayVisible; }
     inline float maxCpuUsage() const { return m_maxCpuUsage; }
-    inline bool checkForUpdatesEnabled() const { return m_checkForUpdates; }
+    inline bool checkingForUpdates() const { return m_checkingForUpdates; }
     inline bool updateAvailable() const { return m_updateAvailable; };
     inline QString toLocalizedDateTime(const QDateTime &dateTime, const QString &format) { return m_locale.toString(dateTime, format); }
 
@@ -121,7 +119,6 @@ public Q_SLOTS:
 private Q_SLOTS:
 
     void onUpdateReply(QNetworkReply *reply);
-    void updateCpuUsage(float appPercentage, float systemPercentage);
 
 private:
 
@@ -137,12 +134,10 @@ private:
 
     QTimer m_updateTimer;
     QLocale::Language m_language;
-    float m_processUsage = 0.0;
-    float m_systemUsage = 0.0;
     float m_maxCpuUsage = 100.0;
     bool m_initiated = false;
     bool m_trayVisible = true;
-    bool m_checkForUpdates;
+    bool m_checkingForUpdates;
     bool m_updateAvailable = false;
 };
 

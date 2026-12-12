@@ -21,6 +21,7 @@
 #include "Application.h"
 #include "MainWindow.h"
 #include "Common.h"
+#include "DecoratedStringListModel.h"
 #include <QSettings>
 #include <QSystemTrayIcon>
 #include <QDirIterator>
@@ -90,10 +91,62 @@ void SyncManager::saveSettings() const
 
 /*
 ===================
+SyncManager::addProfile
+===================
+*/
+SyncProfile &SyncManager::addProfile(const QString &name, const QModelIndex &index)
+{
+    QSettings settings(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/" + SETTINGS_FILENAME, QSettings::IniFormat);
+    settings.beginGroup("Profiles");
+
+    SyncProfile &profile = m_profiles.emplace_back(name, index);
+    profile.setPaused(paused());
+
+    QStringList paths = settings.value(name).toStringList();
+    paths.sort();
+
+    for (auto &path : paths)
+        profile.folders().emplace_back(&profile, path.toUtf8());
+
+    settings.endGroup();
+
+    // Loads saved pause states and checks if synchronization folders exist
+    QString profileKeyPath(index.data(Qt::DisplayRole).toString() + QLatin1String("_profile/"));
+    profile.setPaused(settings.value(profileKeyPath + QLatin1String("Paused"), false).toBool());
+
+    if (!profile.paused())
+        m_paused = false;
+
+    for (auto &folder : profile.folders())
+    {
+        folder.loadSettings();
+
+        if (!folder.paused())
+            m_paused = false;
+    }
+
+    return profile;
+}
+
+/*
+===================
+SyncManager::removeProfile
+===================
+*/
+void SyncManager::removeProfile(SyncProfile &profile)
+{
+    if (busy())
+        return;
+
+    m_profiles.remove(profile);
+}
+
+/*
+===================
 SyncManager::addToQueue
 ===================
 */
-void SyncManager::addToQueue(SyncProfile *profile)
+void SyncManager::addToQueue(SyncProfile *profile, bool hidden)
 {
     if (m_profiles.empty() || (profile && m_queue.contains(profile)))
         return;
@@ -101,15 +154,39 @@ void SyncManager::addToQueue(SyncProfile *profile)
     // Adds the passed profile to the sync queue
     if (profile)
     {
+        if (hasInQueue(profile))
+            return;
+
+        profile->setSyncHidden(hidden);
+
         if (!profile->paused() && !profile->toBeRemoved())
             m_queue.enqueue(profile);
     }
     // If a profile is not passed, adds all remaining profiles to the sync queue
     else
     {
-        for (auto &profile : profiles())
+        for (auto &profile : m_profiles)
+            profile.setSyncHidden(false);
+
+        for (auto &profile : m_profiles)
             if (!profile.paused() && !profile.toBeRemoved() && !m_queue.contains(&profile))
                 m_queue.enqueue(&profile);
+    }
+}
+
+/*
+===================
+SyncManager::setPaused
+===================
+*/
+void SyncManager::setPaused(bool paused)
+{
+    m_paused = paused;
+
+    for (auto &profile : m_profiles)
+    {
+        profile.setPaused(paused);
+        profile.saveSettings();
     }
 }
 
@@ -144,6 +221,7 @@ void SyncManager::sync()
 
     m_busy = false;
     emit finished();
+    purgeRemovedProfiles();
 }
 
 /*
@@ -217,37 +295,41 @@ void SyncManager::updateStatus()
             m_filesToSync += folder.filesToRemoveSize();
         }
     }
+
+    m_paused = inPausedState();
 }
 
 /*
 ===================
-SyncManager::purgeRemovedProfiles
+SyncManager::bindProfiles
+
+Binds profiles to profile model
 ===================
 */
-void SyncManager::purgeRemovedProfiles()
+void SyncManager::bindProfiles(const DecoratedStringListModel *profileModel)
 {
-    // Removes profiles/folders completely if we remove them during syncing
-    for (auto profileIt = m_profiles.begin(); profileIt != m_profiles.end();)
+    for (int i = 0; i < profileModel->rowCount(); i++)
     {
-        // Profiles
-        if (profileIt->toBeRemoved())
+        for (auto &profile : m_profiles)
         {
-            emit profileRemoved(&*profileIt);
-            profileIt = m_profiles.erase(static_cast<std::list<SyncProfile>::const_iterator>(profileIt));
-            continue;
+            if (profileModel->indexByRow(i).data(Qt::DisplayRole).toString()  == profile.name())
+                profile.setIndex(profileModel->indexByRow(i));
         }
-
-        // Folders
-        for (auto folderIt = profileIt->folders().begin(); folderIt != profileIt->folders().end();)
-        {
-            if (folderIt->toBeRemoved())
-                folderIt = profileIt->folders().erase(static_cast<std::list<SyncFolder>::const_iterator>(folderIt));
-            else
-                folderIt++;
-        }
-
-        profileIt++;
     }
+}
+
+/*
+===================
+SyncManager::profileByIndex
+===================
+*/
+SyncProfile *SyncManager::profileByIndex(const QModelIndex &index)
+{
+    for (auto &profile : m_profiles)
+        if (profile.index() == index)
+            return &profile;
+
+    return nullptr;
 }
 
 /*
@@ -496,6 +578,37 @@ bool SyncManager::scanFolders(SyncProfile &profile)
     DEBUG_TIMESTAMP("Found %d files in %s.", files, qUtf8Printable(profile.name()));
 
     return result;
+}
+
+/*
+===================
+SyncManager::purgeRemovedProfiles
+===================
+*/
+void SyncManager::purgeRemovedProfiles()
+{
+    // Removes profiles/folders completely if we remove them during syncing
+    for (auto profileIt = m_profiles.begin(); profileIt != m_profiles.end();)
+    {
+        // Profiles
+        if (profileIt->toBeRemoved())
+        {
+            emit profileRemoved(&*profileIt);
+            profileIt = m_profiles.erase(static_cast<std::list<SyncProfile>::const_iterator>(profileIt));
+            continue;
+        }
+
+        // Folders
+        for (auto folderIt = profileIt->folders().begin(); folderIt != profileIt->folders().end();)
+        {
+            if (folderIt->toBeRemoved())
+                folderIt = profileIt->folders().erase(static_cast<std::list<SyncFolder>::const_iterator>(folderIt));
+            else
+                folderIt++;
+        }
+
+        profileIt++;
+    }
 }
 
 /*

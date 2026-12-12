@@ -33,194 +33,8 @@ ProfileMenu::ProfileMenu
 ProfileMenu::ProfileMenu(QWidget *parent, SyncProfile *profile) : QWidget(parent), profile(profile)
 {
     setup(this);
-
-    ignoreSystemFilesAction->setChecked(profile->ignoreSystemFiles());
-    ignoreHiddenFilesAction->setChecked(profile->ignoreHiddenFiles());
-    ignoreEmptyFoldersAction->setChecked(profile->ignoreEmptyFolders());
-    detectMovedFilesAction->setChecked(profile->detectMovedFiles());
-
     updateSyncTime();
 }
-
-/*
-===================
-ProfileMenu::setup
-===================
-*/
-void ProfileMenu::setup(QWidget *parent)
-{
-    manualAction = new QAction("&" + syncApp->translate("Manual"), parent);
-    automaticAdaptiveAction = new QAction("&" + syncApp->translate("Automatic (Adaptive)"), parent);
-    automaticFixedAction = new QAction("&" + syncApp->translate("Automatic (Fixed)"), parent);
-    detectMovedFilesAction = new QAction("&" + syncApp->translate("Detect Renamed and Moved Files"), parent);
-    deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying") + " (Beta)", parent);
-    checksumComparisonAction = new QAction("&" + syncApp->translate("Checksum Comparison"), parent);
-    binaryComparisonAction = new QAction("&" + syncApp->translate("Binary Comparison"), parent);
-    increaseSyncTimeAction = new QAction("&" + syncApp->translate("Increase"), parent);
-    syncingTimeAction = new QAction(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())), parent);
-    decreaseSyncTimeAction = new QAction("&" + syncApp->translate("Decrease"), parent);
-    fixedSyncingTimeAction = new QAction("&" + syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncIntervalFixed())), parent);
-    moveToTrashAction = new QAction("&" + syncApp->translate("Move Files to Trash"), parent);
-    versioningAction = new QAction("&" + syncApp->translate("Versioning"), parent);
-    deletePermanentlyAction = new QAction("&" + syncApp->translate("Delete Files Permanently"), parent);
-    fileTimestampBeforeAction = new QAction("&" + syncApp->translate("File Timestamp (Before Extension)"), parent);
-    fileTimestampAfterAction = new QAction("&" + syncApp->translate("File Timestamp (After Extension)"), parent);
-    folderTimestampAction = new QAction("&" + syncApp->translate("Folder Timestamp"), parent);
-    lastVersionAction = new QAction("&" + syncApp->translate("Last Version"), parent);
-    versioningPostfixAction = new QAction(QString("&" + syncApp->translate("Folder Postfix: %1")).arg(profile->versioningFolder()), parent);
-    versioningPatternAction = new QAction(QString("&" + syncApp->translate("Pattern: %1")).arg(profile->versioningPattern()), parent);
-    locallyNextToFolderAction = new QAction("&" + syncApp->translate("Locally Next to Folder"), parent);
-    customLocationAction = new QAction("&" + syncApp->translate("Custom Location"), parent);
-    customLocationPathAction = new QAction(syncApp->translate("Custom Location: ") + profile->versioningPath(), parent);
-    databaseLocallyAction = new QAction("&" + syncApp->translate("Locally (On the local machine)"), parent);
-    databaseDecentralizedAction = new QAction("&" + syncApp->translate("Decentralized (Inside synchronization folders)"), parent);
-    automaticResolutionAction = new QAction("&" + syncApp->translate("Automatically"), parent);
-    doNothingResolutionAction = new QAction("&" + syncApp->translate("Do Nothing"), parent);
-    renameBothResolutionAction = new QAction("&" + syncApp->translate("Rename Both"), parent);
-    fileMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum File Size: %1")).arg(formatSize((profile->fileMinSize()))), parent);
-    fileMaxSizeAction = new QAction(QString("&" + syncApp->translate("Maximum File Size: %1")).arg(formatSize((profile->fileMaxSize()))), parent);
-    movedFileMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum Size for a Moved File: %1")).arg(formatSize((profile->movedFileMinSize()))), parent);
-    deltaCopyingMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum Size for Delta Copying: %1")).arg(formatSize((profile->deltaCopyingMinSize()))), parent);
-    includeAction = new QAction(QString("&" + syncApp->translate("Include: %1")).arg(profile->includeList().join("; ")), parent);
-    excludeAction = new QAction(QString("&" + syncApp->translate("Exclude: %1")).arg(profile->excludeList().join("; ")), parent);
-    ignoreSystemFilesAction = new QAction("&" + syncApp->translate("Ignore System Files"), parent);
-    ignoreHiddenFilesAction = new QAction("&" + syncApp->translate("Ignore Hidden Files"), parent);
-    ignoreEmptyFoldersAction = new QAction("&" + syncApp->translate("Ignore Empty Folders"), parent);
-
-    syncingTimeAction->setDisabled(true);
-    decreaseSyncTimeAction->setDisabled(profile->syncTimeMultiplier() <= 1);
-
-    increaseSyncTimeAction->setEnabled(true);
-    decreaseSyncTimeAction->setEnabled(profile->syncTimeMultiplier() > 1);
-
-    manualAction->setCheckable(true);
-    automaticAdaptiveAction->setCheckable(true);
-    automaticFixedAction->setCheckable(true);
-    detectMovedFilesAction->setCheckable(true);
-    deltaCopyingAction->setCheckable(true);
-    checksumComparisonAction->setCheckable(true);
-    binaryComparisonAction->setCheckable(true);
-    deletePermanentlyAction->setCheckable(true);
-    moveToTrashAction->setCheckable(true);
-    versioningAction->setCheckable(true);
-    fileTimestampBeforeAction->setCheckable(true);
-    fileTimestampAfterAction->setCheckable(true);
-    folderTimestampAction->setCheckable(true);
-    lastVersionAction->setCheckable(true);
-    locallyNextToFolderAction->setCheckable(true);
-    customLocationAction->setCheckable(true);
-    databaseLocallyAction->setCheckable(true);
-    databaseDecentralizedAction->setCheckable(true);
-    automaticResolutionAction->setCheckable(true);
-    doNothingResolutionAction->setCheckable(true);
-    renameBothResolutionAction->setCheckable(true);
-    ignoreSystemFilesAction->setCheckable(true);
-    ignoreHiddenFilesAction->setCheckable(true);
-    ignoreEmptyFoldersAction->setCheckable(true);
-
-    syncingModeMenu = new UnhidableMenu("&" + syncApp->translate("Syncing Mode"), parent);
-    syncingModeMenu->addAction(manualAction);
-    syncingModeMenu->addAction(automaticAdaptiveAction);
-    syncingModeMenu->addAction(automaticFixedAction);
-
-    syncingModeMenu->addSeparator();
-    syncingModeMenu->addAction(increaseSyncTimeAction);
-    syncingModeMenu->addAction(syncingTimeAction);
-    syncingModeMenu->addAction(decreaseSyncTimeAction);
-    syncingModeMenu->addAction(fixedSyncingTimeAction);
-
-    syncingModeMenu->addSeparator();
-    syncingModeMenu->addAction(detectMovedFilesAction);
-    syncingModeMenu->addAction(deltaCopyingAction);
-
-    syncingModeMenu->addSeparator();
-    syncingModeMenu->addAction(checksumComparisonAction);
-    syncingModeMenu->addAction(binaryComparisonAction);
-
-    deletionModeMenu = new UnhidableMenu("&" + syncApp->translate("Deletion Mode"), parent);
-    deletionModeMenu->addAction(moveToTrashAction);
-    deletionModeMenu->addAction(versioningAction);
-    deletionModeMenu->addAction(deletePermanentlyAction);
-
-    versioningFormatMenu = new UnhidableMenu("&" + syncApp->translate("Versioning Format"), parent);
-    versioningFormatMenu->addAction(fileTimestampBeforeAction);
-    versioningFormatMenu->addAction(fileTimestampAfterAction);
-    versioningFormatMenu->addAction(folderTimestampAction);
-    versioningFormatMenu->addAction(lastVersionAction);
-    versioningFormatMenu->addSeparator();
-    versioningFormatMenu->addAction(versioningPostfixAction);
-    versioningFormatMenu->addAction(versioningPatternAction);
-
-    versioningLocationMenu = new UnhidableMenu("&" + syncApp->translate("Versioning Location"), parent);
-    versioningLocationMenu->addAction(locallyNextToFolderAction);
-    versioningLocationMenu->addAction(customLocationAction);
-    versioningLocationMenu->addSeparator();
-    versioningLocationMenu->addAction(customLocationPathAction);
-
-    databaseLocationMenu = new UnhidableMenu("&" + syncApp->translate("Database Location"), parent);
-    databaseLocationMenu->addAction(databaseLocallyAction);
-    databaseLocationMenu->addAction(databaseDecentralizedAction);
-
-    conflictResolutionMenu = new UnhidableMenu("&" + syncApp->translate("Conflict Resolution"), parent);
-    conflictResolutionMenu->addAction(automaticResolutionAction);
-    conflictResolutionMenu->addAction(doNothingResolutionAction);
-    conflictResolutionMenu->addAction(renameBothResolutionAction);
-
-    filteringMenu = new UnhidableMenu("&" + syncApp->translate("Filtering"), parent);
-    filteringMenu->addAction(fileMinSizeAction);
-    filteringMenu->addAction(fileMaxSizeAction);
-    filteringMenu->addAction(movedFileMinSizeAction);
-    filteringMenu->addAction(deltaCopyingMinSizeAction);
-    filteringMenu->addAction(includeAction);
-    filteringMenu->addAction(excludeAction);
-    filteringMenu->addSeparator();
-    filteringMenu->addAction(ignoreSystemFilesAction);
-    filteringMenu->addAction(ignoreHiddenFilesAction);
-    filteringMenu->addAction(ignoreEmptyFoldersAction);
-
-    updateStates();
-
-    connect(manualAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::Manual); });
-    connect(deltaCopyingAction, &QAction::triggered, this, &ProfileMenu::setDeltaCopying);
-    connect(checksumComparisonAction, &QAction::triggered, this, &ProfileMenu::setChecksumComparison);
-    connect(binaryComparisonAction, &QAction::triggered, this, &ProfileMenu::setBinaryComparison);
-    connect(automaticAdaptiveAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticAdaptive); });
-    connect(automaticFixedAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticFixed); });
-    connect(increaseSyncTimeAction, &QAction::triggered, this, [this](){ increaseSyncTime(); });
-    connect(decreaseSyncTimeAction, &QAction::triggered, this, [this](){ decreaseSyncTime(); });
-    connect(fixedSyncingTimeAction, &QAction::triggered, this, [this](){ setFixedInterval(); });
-    connect(detectMovedFilesAction, &QAction::triggered, this, [this](){ toggleDetectMoved(); });
-    connect(moveToTrashAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::MoveToTrash); });
-    connect(versioningAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::Versioning); });
-    connect(deletePermanentlyAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::DeletePermanently); });
-    connect(fileTimestampBeforeAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FileTimestampBefore); });
-    connect(fileTimestampAfterAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FileTimestampAfter); });
-    connect(folderTimestampAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FolderTimestamp); });
-    connect(lastVersionAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::LastVersion); });
-    connect(versioningPostfixAction, &QAction::triggered, this, [this](){ setVersioningPostfix(); });
-    connect(versioningPatternAction, &QAction::triggered, this, [this](){ setVersioningPattern(); });
-    connect(locallyNextToFolderAction, &QAction::triggered, this, [this](){ switchVersioningLocation(SyncProfile::LocallyNextToFolder); });
-    connect(customLocationAction, &QAction::triggered, this, [this](){ switchVersioningLocation(SyncProfile::CustomLocation); });
-    connect(customLocationPathAction, &QAction::triggered, this, [this](){ setVersioningLocationPath(); });
-    connect(databaseLocallyAction, &QAction::triggered, this, [this](){ switchDatabaseLocation(SyncProfile::Locally); });
-    connect(databaseDecentralizedAction, &QAction::triggered, this, [this](){ switchDatabaseLocation(SyncProfile::Decentralized); });
-    connect(automaticResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::Automatically); });
-    connect(doNothingResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::DoNothing); });
-    connect(renameBothResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::RenameBoth); });
-    connect(fileMinSizeAction, &QAction::triggered, this, [this](){ setFileMinSize(); });
-    connect(fileMaxSizeAction, &QAction::triggered, this, [this](){ setFileMaxSize(); });
-    connect(movedFileMinSizeAction, &QAction::triggered, this, [this](){ setMovedFileMinSize(); });
-    connect(deltaCopyingMinSizeAction, &QAction::triggered, this, [this](){ setDeltaCopyingMinSize(); });
-    connect(includeAction, &QAction::triggered, this, [this](){ setIncludeList(); });
-    connect(excludeAction, &QAction::triggered, this, [this](){ setExcludeList(); });
-    connect(ignoreSystemFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreSystemFiles(); });
-    connect(ignoreHiddenFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreHiddenFiles(); });
-    connect(ignoreEmptyFoldersAction, &QAction::triggered, this, [this](){ toggleIgnoreEmptyFolders(); });
-
-    // The simplest way to fix unclickable menu icons
-    lower();
-}
-
 
 /*
 ===================
@@ -236,12 +50,6 @@ void ProfileMenu::updateStates()
     deltaCopyingAction->setChecked(profile->deltaCopying());
     checksumComparisonAction->setChecked(profile->comparison() == SyncProfile::ChecksumComparison);
     binaryComparisonAction->setChecked(profile->comparison() == SyncProfile::BinaryComparison);
-    increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    syncingTimeAction->setText(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())));
-    decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-    fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
-    fixedSyncingTimeAction->setText("&" + syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncIntervalFixed())));
     moveToTrashAction->setChecked(profile->deletionMode() == SyncProfile::MoveToTrash);
     versioningAction->setChecked(profile->deletionMode() == SyncProfile::Versioning);
     deletePermanentlyAction->setChecked(profile->deletionMode() == SyncProfile::DeletePermanently);
@@ -249,30 +57,27 @@ void ProfileMenu::updateStates()
     fileTimestampAfterAction->setChecked(profile->versioningFormat() == SyncProfile::FileTimestampAfter);
     folderTimestampAction->setChecked(profile->versioningFormat() == SyncProfile::FolderTimestamp);
     lastVersionAction->setChecked(profile->versioningFormat() == SyncProfile::LastVersion);
-    versioningPostfixAction->setText(QString("&" + syncApp->translate("Folder Postfix: %1")).arg(profile->versioningFolder()));
-    versioningPatternAction->setText(QString("&" + syncApp->translate("Pattern: %1")).arg(profile->versioningPattern()));
     locallyNextToFolderAction->setChecked(profile->versioningLocation() == SyncProfile::LocallyNextToFolder);
     customLocationAction->setChecked(profile->versioningLocation() == SyncProfile::CustomLocation);
-    customLocationPathAction->setText(syncApp->translate("Custom Location: ") + profile->versioningPath());
     databaseLocallyAction->setChecked(profile->databaseLocation() == SyncProfile::Locally);
     databaseDecentralizedAction->setChecked(profile->databaseLocation() == SyncProfile::Decentralized);
     automaticResolutionAction->setChecked(profile->conflictResolution() == SyncProfile::Automatically);
     doNothingResolutionAction->setChecked(profile->conflictResolution() == SyncProfile::DoNothing);
     renameBothResolutionAction->setChecked(profile->conflictResolution() == SyncProfile::RenameBoth);
-    fileMinSizeAction->setText("&" + syncApp->translate("Minimum File Size: %1").arg(formatSize(profile->fileMinSize())));
-    fileMaxSizeAction->setText("&" + syncApp->translate("Maximum File Size: %1").arg(formatSize(profile->fileMaxSize())));
-    movedFileMinSizeAction->setText("&" + syncApp->translate("Minimum Size for a Moved File: %1").arg(formatSize(profile->movedFileMinSize())));
-    deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
-    deltaCopyingMinSizeAction->setText("&" + syncApp->translate("Minimum Size for Delta Copying: %1").arg(formatSize(profile->deltaCopyingMinSize())));
-    includeAction->setText("&" + syncApp->translate("Include: %1").arg(profile->includeList().join("; ")));
-    excludeAction->setText("&" + syncApp->translate("Exclude: %1").arg(profile->excludeList().join("; ")));
     ignoreSystemFilesAction->setChecked(profile->ignoreSystemFiles());
     ignoreHiddenFilesAction->setChecked(profile->ignoreHiddenFiles());
     ignoreEmptyFoldersAction->setChecked(profile->ignoreEmptyFolders());
 
+    /*
+    increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
+    deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
     versioningFormatMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
     versioningLocationMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
     filteringMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
+    */
 }
 
 /*
@@ -844,4 +649,183 @@ ProfileMenu::toggleIgnoreEmptyFolders
 void ProfileMenu::toggleIgnoreEmptyFolders()
 {
     profile->setIgnoreEmptyFolders(!profile->ignoreEmptyFolders());
+}
+
+/*
+===================
+ProfileMenu::setup
+===================
+*/
+void ProfileMenu::setup(QWidget *parent)
+{
+    manualAction = new QAction("&" + syncApp->translate("Manual"), parent);
+    automaticAdaptiveAction = new QAction("&" + syncApp->translate("Automatic (Adaptive)"), parent);
+    automaticFixedAction = new QAction("&" + syncApp->translate("Automatic (Fixed)"), parent);
+    detectMovedFilesAction = new QAction("&" + syncApp->translate("Detect Renamed and Moved Files"), parent);
+    deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying") + " (Beta)", parent);
+    checksumComparisonAction = new QAction("&" + syncApp->translate("Checksum Comparison"), parent);
+    binaryComparisonAction = new QAction("&" + syncApp->translate("Binary Comparison"), parent);
+    increaseSyncTimeAction = new QAction("&" + syncApp->translate("Increase"), parent);
+    syncingTimeAction = new QAction(syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncEvery())), parent);
+    decreaseSyncTimeAction = new QAction("&" + syncApp->translate("Decrease"), parent);
+    fixedSyncingTimeAction = new QAction("&" + syncApp->translate("Synchronize Every") + QString(": %1").arg(formatTime(profile->syncIntervalFixed())), parent);
+    moveToTrashAction = new QAction("&" + syncApp->translate("Move Files to Trash"), parent);
+    versioningAction = new QAction("&" + syncApp->translate("Versioning"), parent);
+    deletePermanentlyAction = new QAction("&" + syncApp->translate("Delete Files Permanently"), parent);
+    fileTimestampBeforeAction = new QAction("&" + syncApp->translate("File Timestamp (Before Extension)"), parent);
+    fileTimestampAfterAction = new QAction("&" + syncApp->translate("File Timestamp (After Extension)"), parent);
+    folderTimestampAction = new QAction("&" + syncApp->translate("Folder Timestamp"), parent);
+    lastVersionAction = new QAction("&" + syncApp->translate("Last Version"), parent);
+    versioningPostfixAction = new QAction(QString("&" + syncApp->translate("Folder Postfix: %1")).arg(profile->versioningFolder()), parent);
+    versioningPatternAction = new QAction(QString("&" + syncApp->translate("Pattern: %1")).arg(profile->versioningPattern()), parent);
+    locallyNextToFolderAction = new QAction("&" + syncApp->translate("Locally Next to Folder"), parent);
+    customLocationAction = new QAction("&" + syncApp->translate("Custom Location"), parent);
+    customLocationPathAction = new QAction(syncApp->translate("Custom Location: ") + profile->versioningPath(), parent);
+    databaseLocallyAction = new QAction("&" + syncApp->translate("Locally (On the local machine)"), parent);
+    databaseDecentralizedAction = new QAction("&" + syncApp->translate("Decentralized (Inside synchronization folders)"), parent);
+    automaticResolutionAction = new QAction("&" + syncApp->translate("Automatically"), parent);
+    doNothingResolutionAction = new QAction("&" + syncApp->translate("Do Nothing"), parent);
+    renameBothResolutionAction = new QAction("&" + syncApp->translate("Rename Both"), parent);
+    fileMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum File Size: %1")).arg(formatSize((profile->fileMinSize()))), parent);
+    fileMaxSizeAction = new QAction(QString("&" + syncApp->translate("Maximum File Size: %1")).arg(formatSize((profile->fileMaxSize()))), parent);
+    movedFileMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum Size for a Moved File: %1")).arg(formatSize((profile->movedFileMinSize()))), parent);
+    deltaCopyingMinSizeAction = new QAction(QString("&" + syncApp->translate("Minimum Size for Delta Copying: %1")).arg(formatSize((profile->deltaCopyingMinSize()))), parent);
+    includeAction = new QAction(QString("&" + syncApp->translate("Include: %1")).arg(profile->includeList().join("; ")), parent);
+    excludeAction = new QAction(QString("&" + syncApp->translate("Exclude: %1")).arg(profile->excludeList().join("; ")), parent);
+    ignoreSystemFilesAction = new QAction("&" + syncApp->translate("Ignore System Files"), parent);
+    ignoreHiddenFilesAction = new QAction("&" + syncApp->translate("Ignore Hidden Files"), parent);
+    ignoreEmptyFoldersAction = new QAction("&" + syncApp->translate("Ignore Empty Folders"), parent);
+
+    syncingTimeAction->setDisabled(true);
+    decreaseSyncTimeAction->setDisabled(profile->syncTimeMultiplier() <= 1);
+
+    increaseSyncTimeAction->setEnabled(true);
+    decreaseSyncTimeAction->setEnabled(profile->syncTimeMultiplier() > 1);
+
+    manualAction->setCheckable(true);
+    automaticAdaptiveAction->setCheckable(true);
+    automaticFixedAction->setCheckable(true);
+    detectMovedFilesAction->setCheckable(true);
+    deltaCopyingAction->setCheckable(true);
+    checksumComparisonAction->setCheckable(true);
+    binaryComparisonAction->setCheckable(true);
+    deletePermanentlyAction->setCheckable(true);
+    moveToTrashAction->setCheckable(true);
+    versioningAction->setCheckable(true);
+    fileTimestampBeforeAction->setCheckable(true);
+    fileTimestampAfterAction->setCheckable(true);
+    folderTimestampAction->setCheckable(true);
+    lastVersionAction->setCheckable(true);
+    locallyNextToFolderAction->setCheckable(true);
+    customLocationAction->setCheckable(true);
+    databaseLocallyAction->setCheckable(true);
+    databaseDecentralizedAction->setCheckable(true);
+    automaticResolutionAction->setCheckable(true);
+    doNothingResolutionAction->setCheckable(true);
+    renameBothResolutionAction->setCheckable(true);
+    ignoreSystemFilesAction->setCheckable(true);
+    ignoreHiddenFilesAction->setCheckable(true);
+    ignoreEmptyFoldersAction->setCheckable(true);
+
+    syncingModeMenu = new UnhidableMenu("&" + syncApp->translate("Syncing Mode"), parent);
+    syncingModeMenu->addAction(manualAction);
+    syncingModeMenu->addAction(automaticAdaptiveAction);
+    syncingModeMenu->addAction(automaticFixedAction);
+
+    syncingModeMenu->addSeparator();
+    syncingModeMenu->addAction(increaseSyncTimeAction);
+    syncingModeMenu->addAction(syncingTimeAction);
+    syncingModeMenu->addAction(decreaseSyncTimeAction);
+    syncingModeMenu->addAction(fixedSyncingTimeAction);
+
+    syncingModeMenu->addSeparator();
+    syncingModeMenu->addAction(detectMovedFilesAction);
+    syncingModeMenu->addAction(deltaCopyingAction);
+
+    syncingModeMenu->addSeparator();
+    syncingModeMenu->addAction(checksumComparisonAction);
+    syncingModeMenu->addAction(binaryComparisonAction);
+
+    deletionModeMenu = new UnhidableMenu("&" + syncApp->translate("Deletion Mode"), parent);
+    deletionModeMenu->addAction(moveToTrashAction);
+    deletionModeMenu->addAction(versioningAction);
+    deletionModeMenu->addAction(deletePermanentlyAction);
+
+    versioningFormatMenu = new UnhidableMenu("&" + syncApp->translate("Versioning Format"), parent);
+    versioningFormatMenu->addAction(fileTimestampBeforeAction);
+    versioningFormatMenu->addAction(fileTimestampAfterAction);
+    versioningFormatMenu->addAction(folderTimestampAction);
+    versioningFormatMenu->addAction(lastVersionAction);
+    versioningFormatMenu->addSeparator();
+    versioningFormatMenu->addAction(versioningPostfixAction);
+    versioningFormatMenu->addAction(versioningPatternAction);
+
+    versioningLocationMenu = new UnhidableMenu("&" + syncApp->translate("Versioning Location"), parent);
+    versioningLocationMenu->addAction(locallyNextToFolderAction);
+    versioningLocationMenu->addAction(customLocationAction);
+    versioningLocationMenu->addSeparator();
+    versioningLocationMenu->addAction(customLocationPathAction);
+
+    databaseLocationMenu = new UnhidableMenu("&" + syncApp->translate("Database Location"), parent);
+    databaseLocationMenu->addAction(databaseLocallyAction);
+    databaseLocationMenu->addAction(databaseDecentralizedAction);
+
+    conflictResolutionMenu = new UnhidableMenu("&" + syncApp->translate("Conflict Resolution"), parent);
+    conflictResolutionMenu->addAction(automaticResolutionAction);
+    conflictResolutionMenu->addAction(doNothingResolutionAction);
+    conflictResolutionMenu->addAction(renameBothResolutionAction);
+
+    filteringMenu = new UnhidableMenu("&" + syncApp->translate("Filtering"), parent);
+    filteringMenu->addAction(fileMinSizeAction);
+    filteringMenu->addAction(fileMaxSizeAction);
+    filteringMenu->addAction(movedFileMinSizeAction);
+    filteringMenu->addAction(deltaCopyingMinSizeAction);
+    filteringMenu->addAction(includeAction);
+    filteringMenu->addAction(excludeAction);
+    filteringMenu->addSeparator();
+    filteringMenu->addAction(ignoreSystemFilesAction);
+    filteringMenu->addAction(ignoreHiddenFilesAction);
+    filteringMenu->addAction(ignoreEmptyFoldersAction);
+
+    updateStates();
+
+    connect(manualAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::Manual); });
+    connect(deltaCopyingAction, &QAction::triggered, this, &ProfileMenu::setDeltaCopying);
+    connect(checksumComparisonAction, &QAction::triggered, this, &ProfileMenu::setChecksumComparison);
+    connect(binaryComparisonAction, &QAction::triggered, this, &ProfileMenu::setBinaryComparison);
+    connect(automaticAdaptiveAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticAdaptive); });
+    connect(automaticFixedAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::AutomaticFixed); });
+    connect(increaseSyncTimeAction, &QAction::triggered, this, [this](){ increaseSyncTime(); });
+    connect(decreaseSyncTimeAction, &QAction::triggered, this, [this](){ decreaseSyncTime(); });
+    connect(fixedSyncingTimeAction, &QAction::triggered, this, [this](){ setFixedInterval(); });
+    connect(detectMovedFilesAction, &QAction::triggered, this, [this](){ toggleDetectMoved(); });
+    connect(moveToTrashAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::MoveToTrash); });
+    connect(versioningAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::Versioning); });
+    connect(deletePermanentlyAction, &QAction::triggered, this, [this](){ switchDeletionMode(SyncProfile::DeletePermanently); });
+    connect(fileTimestampBeforeAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FileTimestampBefore); });
+    connect(fileTimestampAfterAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FileTimestampAfter); });
+    connect(folderTimestampAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::FolderTimestamp); });
+    connect(lastVersionAction, &QAction::triggered, this, [this](){ switchVersioningFormat(SyncProfile::LastVersion); });
+    connect(versioningPostfixAction, &QAction::triggered, this, [this](){ setVersioningPostfix(); });
+    connect(versioningPatternAction, &QAction::triggered, this, [this](){ setVersioningPattern(); });
+    connect(locallyNextToFolderAction, &QAction::triggered, this, [this](){ switchVersioningLocation(SyncProfile::LocallyNextToFolder); });
+    connect(customLocationAction, &QAction::triggered, this, [this](){ switchVersioningLocation(SyncProfile::CustomLocation); });
+    connect(customLocationPathAction, &QAction::triggered, this, [this](){ setVersioningLocationPath(); });
+    connect(databaseLocallyAction, &QAction::triggered, this, [this](){ switchDatabaseLocation(SyncProfile::Locally); });
+    connect(databaseDecentralizedAction, &QAction::triggered, this, [this](){ switchDatabaseLocation(SyncProfile::Decentralized); });
+    connect(automaticResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::Automatically); });
+    connect(doNothingResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::DoNothing); });
+    connect(renameBothResolutionAction, &QAction::triggered, this, [this](){ switchConflictResolution(SyncProfile::RenameBoth); });
+    connect(fileMinSizeAction, &QAction::triggered, this, [this](){ setFileMinSize(); });
+    connect(fileMaxSizeAction, &QAction::triggered, this, [this](){ setFileMaxSize(); });
+    connect(movedFileMinSizeAction, &QAction::triggered, this, [this](){ setMovedFileMinSize(); });
+    connect(deltaCopyingMinSizeAction, &QAction::triggered, this, [this](){ setDeltaCopyingMinSize(); });
+    connect(includeAction, &QAction::triggered, this, [this](){ setIncludeList(); });
+    connect(excludeAction, &QAction::triggered, this, [this](){ setExcludeList(); });
+    connect(ignoreSystemFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreSystemFiles(); });
+    connect(ignoreHiddenFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreHiddenFiles(); });
+    connect(ignoreEmptyFoldersAction, &QAction::triggered, this, [this](){ toggleIgnoreEmptyFolders(); });
+
+    // The simplest way to fix unclickable menu icons due to the widget covering them
+    lower();
 }

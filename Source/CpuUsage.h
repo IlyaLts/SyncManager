@@ -51,11 +51,11 @@ public:
     void startMonitoring(int interval);
     void stopMonitoring();
 
-Q_SIGNALS:
-
-    void cpuUsageUpdated(float appPercentage, float systemPercentage);
+    float process() const { return m_process; }
+    float system() const { return m_system; }
 
 private Q_SLOTS:
+
     void updateCpuUsage();
 
 private:
@@ -66,23 +66,25 @@ private:
 #ifdef Q_OS_WIN
     ULONGLONG FileTimeToULONGLONG(const FILETIME &ft);
 
-    HANDLE process = nullptr;
+    HANDLE m_processHnd = nullptr;
 #else
     pid_t m_pid;
 #endif
 
     // Process CPU usage
-    cpuTime_t lastProcessKernelTime = 0;
-    cpuTime_t lastProcessUserTime = 0;
+    cpuTime_t m_lastProcessKernelTime = 0;
+    cpuTime_t m_lastProcessUserTime = 0;
 
     // System CPU usage
-    cpuTime_t lastSystemIdleTime = 0;
-    cpuTime_t lastSystemKernelTime = 0;
-    cpuTime_t lastSystemUserTime = 0;
+    cpuTime_t m_lastSystemIdleTime = 0;
+    cpuTime_t m_lastSystemKernelTime = 0;
+    cpuTime_t m_lastSystemUserTime = 0;
 
-    QTimer *timer;
-    int processors = 1;
-    int interval;
+    QTimer *m_timer;
+    int m_processors = 1;
+
+    float m_process = 0.0;
+    float m_system = 0.0;
 };
 
 #endif // CPUUSAGE_H

@@ -823,7 +823,7 @@ void SyncProfile::removeUnneededFilePath(hash64_t hash)
         if (fileIt->newlyAdded() || fileIt->checksumUpdated())
             return;
 
-        if (fileIt->conflictDetected() || fileIt->corrupted())
+        if (fileIt->conflicted() || fileIt->corrupted())
             return;
 
         if (dateTime && dateTime != fileIt->modifiedDate)
@@ -1246,7 +1246,7 @@ void SyncProfile::checkForMovedFiles()
             {
                 syncApp->throttleDown();
 
-                if (!missingFileIt.value()->hasSameSizeAndDate(*newFileIt.value()))
+                if (!missingFileIt.value()->sameSizeAndDate(*newFileIt.value()))
                     continue;
 
                 if (!checkChecksums(*folderIt, missingFileIt.key().data, *folderIt, newFileIt.key().data))
@@ -1304,7 +1304,7 @@ void SyncProfile::checkForMovedFiles()
                 }
 
                 // If the file that needs to move and the moved file don't have the same size and modified date
-                if (!fileToMove.hasSameSizeAndDate(*movedFile))
+                if (!fileToMove.sameSizeAndDate(*movedFile))
                     break;
 
                 // If the file hashes differ from each other
@@ -1448,8 +1448,8 @@ void SyncProfile::checkForAddedFiles()
                             syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
                         }
 
-                        folderIt->files()[otherFileIt.key()].setConflictDetected(true);
-                        otherFolderIt->files()[otherFileIt.key()].setConflictDetected(true);
+                        folderIt->files()[otherFileIt.key()].setConflicted(true);
+                        otherFolderIt->files()[otherFileIt.key()].setConflicted(true);
                         continue;
                     }
                 }
@@ -1645,7 +1645,7 @@ void SyncProfile::checkChecksumDifferences()
                 if (fileIt->folder() || otherFileIt->folder())
                     continue;
 
-                if (otherFileIt->conflictDetected())
+                if (otherFileIt->conflicted())
                     continue;
 
                 if (fileIt->corrupted() || otherFileIt->corrupted())
@@ -1702,10 +1702,10 @@ void SyncProfile::checkChecksumDifferences()
                     }
 
                     if (fileIt->checksumUpdated())
-                        fileIt->setConflictDetected(true);
+                        fileIt->setConflicted(true);
 
                     if (otherFileIt->checksumUpdated())
-                        otherFileIt->setConflictDetected(true);
+                        otherFileIt->setConflicted(true);
                 }
             }
         }
@@ -1746,7 +1746,7 @@ void SyncProfile::checkBinaryDifferences()
             if (fileIt->updated() || fileIt->attributesUpdated())
                 continue;
 
-            if (fileIt->conflictDetected() || fileIt->corrupted())
+            if (fileIt->conflicted() || fileIt->corrupted())
                 continue;
 
             bool skip = false;
@@ -1773,7 +1773,7 @@ void SyncProfile::checkBinaryDifferences()
                     break;
                 }
 
-                if (fileIt->conflictDetected() || fileIt->corrupted())
+                if (fileIt->conflicted() || fileIt->corrupted())
                 {
                     skip = true;
                     break;
@@ -1820,7 +1820,7 @@ void SyncProfile::checkBinaryDifferences()
                         syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
                     }
 
-                    otherFileIt->setConflictDetected(true);
+                    otherFileIt->setConflicted(true);
                 }
             }
         }
@@ -1884,7 +1884,7 @@ void SyncProfile::synchronizeFileAttributes()
                 if (file.corrupted() || otherFile.corrupted())
                     continue;
 
-                if (file.hasOlderAttributesThan(otherFile))
+                if (file.olderAttributesThan(otherFile))
                 {
                     QByteArray filePath(getFilePath(otherFileIt.key()));
 

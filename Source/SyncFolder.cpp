@@ -565,7 +565,7 @@ void SyncFolder::updateUnsyncedList()
         m_unsyncedList.append("\n\n");
 
         for (auto fileIt = m_files.begin(); fileIt != m_files.end(); fileIt++)
-            if (fileIt->conflictDetected())
+            if (fileIt->conflicted())
                 m_unsyncedList.append(m_profile->getFilePath(fileIt.key()) + "\n");
 
         m_unsyncedList.append("\n");
@@ -682,7 +682,7 @@ void SyncFolder::checkForConflictedFiles()
 
     for (const auto &file : std::as_const(m_files))
     {
-        if (file.conflictDetected())
+        if (file.conflicted())
         {
             m_hasConflictedFiles = true;
             return;
@@ -943,7 +943,7 @@ int SyncFolder::scanFiles()
             file.setExists(true);
             file.setScanned(true);
             file.setReadOnly(!fileInfo.isWritable());
-            file.setFolder(folderType);
+            file.setFolderType(folderType);
 
             bool corrupted = !QFileInfo::exists(absoluteFilePath);
             m_databaseChanged = file.corrupted() != corrupted ? true : m_databaseChanged;

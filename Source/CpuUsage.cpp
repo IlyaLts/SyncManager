@@ -34,22 +34,22 @@ CpuUsage::CpuUsage
 */
 CpuUsage::CpuUsage(QObject *parent) : QObject(parent)
 {
-    timer = new QTimer(this);
-    connect(timer, &QTimer::timeout, this, &CpuUsage::updateCpuUsage);
+    m_timer = new QTimer(this);
+    connect(m_timer, &QTimer::timeout, this, &CpuUsage::updateCpuUsage);
 
 #ifdef Q_OS_WIN
-    process = GetCurrentProcess();
+    m_processHnd = GetCurrentProcess();
 
     SYSTEM_INFO sysInfo;
     GetSystemInfo(&sysInfo);
-    processors = sysInfo.dwNumberOfProcessors;
+    m_processors = sysInfo.dwNumberOfProcessors;
 #else
-    processors = sysconf(_SC_NPROCESSORS_ONLN);
+    m_processors = sysconf(_SC_NPROCESSORS_ONLN);
     m_pid = QCoreApplication::applicationPid();
 #endif
 
-    if (!processors)
-        processors = 1;
+    if (!m_processors)
+        m_processors = 1;
 }
 
 /*
@@ -60,8 +60,8 @@ CpuUsage::~CpuUsage
 CpuUsage::~CpuUsage()
 {
 #ifdef Q_OS_WIN
-    if (process)
-        CloseHandle(process);
+    if (m_processHnd)
+        CloseHandle(m_processHnd);
 #endif
 }
 
@@ -72,11 +72,10 @@ CpuUsage::startMonitoring
 */
 void CpuUsage::startMonitoring(int interval)
 {
-    this->interval = interval;
-    timer->start(interval);
+    m_timer->start(interval);
 
-    GetProcessTimes(lastProcessKernelTime, lastProcessUserTime);
-    GetSystemTimes(lastSystemIdleTime, lastSystemKernelTime, lastSystemUserTime);
+    GetProcessTimes(m_lastProcessKernelTime, m_lastProcessUserTime);
+    GetSystemTimes(m_lastSystemIdleTime, m_lastSystemKernelTime, m_lastSystemUserTime);
 }
 
 /*
@@ -86,7 +85,7 @@ CpuUsage::stopMonitoring
 */
 void CpuUsage::stopMonitoring()
 {
-    timer->stop();
+    m_timer->stop();
 }
 
 /*
@@ -104,13 +103,15 @@ void CpuUsage::updateCpuUsage()
 
     if (!GetProcessTimes(currentProcessKernelTime, currentProcessUserTime))
     {
-        emit cpuUsageUpdated(0.0, 0.0);
+        m_process = 0.0f;
+        m_system = 0.0f;
         return;
     }
 
     if (!GetSystemTimes(currentSystemIdleTime, currentSystemKernelTime, currentSystemUserTime))
     {
-        emit cpuUsageUpdated(0.0, 0.0);
+        m_process = 0.0f;
+        m_system = 0.0f;
         return;
     }
 
@@ -118,30 +119,31 @@ void CpuUsage::updateCpuUsage()
     float systemCpuPercentage = 0.0f;
 
     // Application CPU usage
-    cpuTime_t processKernelTimeDelta = currentProcessKernelTime - lastProcessKernelTime;
-    cpuTime_t processUserTimeDelta = currentProcessUserTime - lastProcessUserTime;
+    cpuTime_t processKernelTimeDelta = currentProcessKernelTime - m_lastProcessKernelTime;
+    cpuTime_t processUserTimeDelta = currentProcessUserTime - m_lastProcessUserTime;
     cpuTime_t processTimeDelta = processKernelTimeDelta + processUserTimeDelta;
 
     // System CPU usage
-    cpuTime_t systemIdleTimeDelta = currentSystemIdleTime - lastSystemIdleTime;
-    cpuTime_t systemKernelTimeDelta = currentSystemKernelTime - lastSystemKernelTime;
-    cpuTime_t systemUserTimeDelta = currentSystemUserTime - lastSystemUserTime;
+    cpuTime_t systemIdleTimeDelta = currentSystemIdleTime - m_lastSystemIdleTime;
+    cpuTime_t systemKernelTimeDelta = currentSystemKernelTime - m_lastSystemKernelTime;
+    cpuTime_t systemUserTimeDelta = currentSystemUserTime - m_lastSystemUserTime;
     cpuTime_t systemNonIdleTimeDelta = systemKernelTimeDelta + systemUserTimeDelta;
     cpuTime_t systemTimeDelta = systemNonIdleTimeDelta + systemIdleTimeDelta;
 
     if (systemTimeDelta > 0)
     {
-        appCpuPercentage = (static_cast<float>(processTimeDelta) / static_cast<float>(systemTimeDelta)) * 100.0f;// / processors;
+        appCpuPercentage = (static_cast<float>(processTimeDelta) / static_cast<float>(systemTimeDelta)) * 100.0f; // / processors;
         systemCpuPercentage = (static_cast<float>(systemNonIdleTimeDelta) / systemTimeDelta) * 100.0f;
     }
 
-    emit cpuUsageUpdated(appCpuPercentage, systemCpuPercentage);
+    m_process = appCpuPercentage;
+    m_system = systemCpuPercentage;
 
-    lastProcessKernelTime = currentProcessKernelTime;
-    lastProcessUserTime = currentProcessUserTime;
-    lastSystemIdleTime = currentSystemIdleTime;
-    lastSystemKernelTime = currentSystemKernelTime;
-    lastSystemUserTime = currentSystemUserTime;
+    m_lastProcessKernelTime = currentProcessKernelTime;
+    m_lastProcessUserTime = currentProcessUserTime;
+    m_lastSystemIdleTime = currentSystemIdleTime;
+    m_lastSystemKernelTime = currentSystemKernelTime;
+    m_lastSystemUserTime = currentSystemUserTime;
 }
 
 /*
@@ -157,7 +159,7 @@ bool CpuUsage::GetProcessTimes(cpuTime_t &kernelTime, cpuTime_t &userTime)
     FILETIME kernelFileTime;
     FILETIME userFileTime;
 
-    if (::GetProcessTimes(process, &creationFileTime, &exitFileTime, &kernelFileTime, &userFileTime))
+    if (::GetProcessTimes(m_processHnd, &creationFileTime, &exitFileTime, &kernelFileTime, &userFileTime))
     {
         kernelTime = FileTimeToULONGLONG(kernelFileTime);
         userTime = FileTimeToULONGLONG(userFileTime);

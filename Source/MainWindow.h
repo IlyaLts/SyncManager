@@ -89,11 +89,9 @@ private Q_SLOTS:
 
 private:
 
-    void rebindProfiles();
     void updateStatus();
     void updateProfilesStatus();
     void updateFoldersStatus();
-    void updatePauseState();
     void updateIcons();
     void updateWindowTitle();
     void updateProfileTooltip(const SyncProfile &profile);
@@ -101,7 +99,7 @@ private:
 
     Ui::MainWindow *ui;
 
-    QMap<SyncProfile *, ProfileMenu *> profileMenus;
+    QMap<const SyncProfile *, ProfileMenu *> profileMenus;
     MenuBar *menuBar;
 
     DecoratedStringListModel *profileModel;

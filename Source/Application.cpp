@@ -115,7 +115,6 @@ void Application::init()
     connect(m_syncThread, &QThread::started, m_syncManager.data(), [this](){ m_syncManager->sync(); });
     connect(m_syncManager.data(), &SyncManager::finished, this, [this](){ m_syncThread->quit(); });
 
-    connect(m_cpuUsage, &CpuUsage::cpuUsageUpdated, this, &Application::updateCpuUsage);
     m_cpuUsage->startMonitoring(cpuUpdateTime);
 
     loadSettings();
@@ -145,7 +144,7 @@ Application::throttleDown
 */
 void Application::throttleDown()
 {
-    while (m_processUsage > maxCpuUsage())
+    while (m_cpuUsage->process() > maxCpuUsage())
         QThread::msleep(cpuUpdateTime);
 }
 
@@ -230,9 +229,9 @@ void Application::loadSettings()
     setMaxCpuUsage(settings.value("MaximumCpuUsage", 100).toUInt());
     setLanguage(static_cast<QLocale::Language>(settings.value("Language", QLocale::system().language()).toInt()));
     setTrayVisible(settings.value("ShowInTray", QSystemTrayIcon::isSystemTrayAvailable()).toBool());
-    setCheckForUpdates(settings.value("CheckForUpdates", true).toBool());
+    setCheckingForUpdates(settings.value("CheckForUpdates", true).toBool());
 
-    if (checkForUpdatesEnabled())
+    if (checkingForUpdates())
         checkForUpdate();
 
     SendTelemetry();
@@ -253,7 +252,7 @@ void Application::saveSettings() const
     settings.setValue("MaximumCpuUsage", maxCpuUsage());
     settings.setValue("Language", m_language);
     settings.setValue("ShowInTray", trayVisible());
-    settings.setValue("CheckForUpdates", m_checkForUpdates);
+    settings.setValue("CheckForUpdates", m_checkingForUpdates);
 }
 
 /*
@@ -401,12 +400,12 @@ void Application::setLaunchOnStartup(bool enable)
 
 /*
 ===================
-Application::setCheckForUpdates
+Application::setCheckingForUpdates
 ===================
 */
-void Application::setCheckForUpdates(bool enable)
+void Application::setCheckingForUpdates(bool enable)
 {
-    m_checkForUpdates = enable;
+    m_checkingForUpdates = enable;
     saveSettings();
 
     if (enable)
@@ -434,11 +433,21 @@ Application::quit
 void Application::quit()
 {
     QString title(syncApp->translate("Quit"));
-    QString text(syncApp->translate("Are you sure you want to quit?"));
-    QString syncText(syncApp->translate("Currently syncing. Are you sure you want to quit?"));
+    QString text;
+    QMessageBox::Icon icon;
 
-    if ((!m_syncManager->busy() && questionBox(QMessageBox::Question, title, text, QMessageBox::No, m_window.data())) ||
-        (m_syncManager->busy() && questionBox(QMessageBox::Warning, title, syncText, QMessageBox::No, m_window.data())))
+    if (m_syncManager->busy())
+    {
+        icon = QMessageBox::Warning;
+        text = syncApp->translate("Currently syncing. Are you sure you want to quit?");
+    }
+    else
+    {
+        icon = QMessageBox::Question;
+        text = syncApp->translate("Are you sure you want to quit?");
+    }
+
+    if (questionBox(icon, title, text, QMessageBox::No, m_window.data()))
     {
         m_syncManager->quit();
         QApplication::quit();
@@ -612,15 +621,4 @@ bool Application::textInputDialog(QWidget *parent, const QString &title, const Q
     }
 
     return false;
-}
-
-/*
-===================
-Application::updateCpuUsage
-===================
-*/
-void Application::updateCpuUsage(float appPercentage, float systemPercentage)
-{
-    m_processUsage = appPercentage;
-    m_systemUsage = systemPercentage;
 }

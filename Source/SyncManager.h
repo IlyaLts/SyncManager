@@ -27,6 +27,8 @@
 #define DATABASE_FILENAME "db"
 #define DATABASE_VERSION 6
 
+class DecoratedStringListModel;
+
 /*
 ===========================================================
 
@@ -46,21 +48,22 @@ public:
     void loadSettings();
     void saveSettings() const;
 
-    void addToQueue(SyncProfile *profile);
+    SyncProfile &addProfile(const QString &name, const QModelIndex &index);
+    void removeProfile(SyncProfile &profile);
+    void addToQueue(SyncProfile *profile, bool hidden = false);
+    void setPaused(bool paused);
+
+    void sync();
+    void updateStatus();
+    void bindProfiles(const DecoratedStringListModel *profileModel);
+
     inline bool hasInQueue(const SyncProfile *profile) const { return m_queue.contains(profile); };
     inline qsizetype numberInQueue(const SyncProfile *profile) const { return m_queue.indexOf(profile); };
     inline qsizetype queueSize() const { return m_queue.size(); };
-
-    void sync();
-
-    void updateStatus();
-    void purgeRemovedProfiles();
-
-    inline std::list<SyncProfile> &profiles() { return m_profiles; }
     inline const std::list<SyncProfile> &profiles() const { return m_profiles; }
+    SyncProfile *profileByIndex(const QModelIndex &index);
 
     inline void quit() { m_quit = true; }
-    inline void setPaused(bool paused) { m_paused = paused; }
 
     inline int filesToSync() const { return m_filesToSync; }
     inline int existingProfiles() const { return m_existingProfiles; }
@@ -86,6 +89,7 @@ private:
 
     bool syncProfile(SyncProfile &profile);
     bool scanFolders(SyncProfile &profile);
+    void purgeRemovedProfiles();
     void printDebugInfo(const SyncProfile &profile);
 
     QQueue<SyncProfile *> m_queue;

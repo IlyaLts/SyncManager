@@ -36,7 +36,7 @@ public:
 
     void retranslate();
     void updateStates();
-    void updateSyncState();
+    void updateSyncButtonState();
     void togglePauseButton(bool toggle);
     void exportMenus(SystemTray &tray);
 

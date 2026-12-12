@@ -41,6 +41,8 @@
 #include <QPushButton>
 #include <QThread>
 
+constexpr quint64 updateTime = 40;
+
 /*
 ===================
 MainWindow::MainWindow
@@ -78,14 +80,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     for (auto &name : profileNames)
     {
-        SyncProfile &profile = syncApp->syncManager()->profiles().emplace_back(name, ui->syncProfilesView->profileIndexByName(name));
-        profile.setPaused(syncApp->syncManager()->paused());
-
-        QStringList paths = settings.value(name).toStringList();
-        paths.sort();
-
-        for (auto &path : paths)
-            profile.folders().emplace_back(&profile, path.toUtf8());
+        SyncProfile &profile = syncApp->syncManager()->addProfile(name, ui->syncProfilesView->profileIndexByName(name));
 
         connect(&profile, &SyncProfile::syncingModeChanged, this, &MainWindow::updateStatus);
         connect(&profile, &SyncProfile::syncingTimeChanged, this, [this, &profile](){ updateProfileTooltip(profile);});
@@ -108,7 +103,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent), ui(new Ui::MainWi
     loadSettings();
     retranslate();
 
-    for (auto &profile : syncApp->syncManager()->profiles())
+    for (const auto &profile : syncApp->syncManager()->profiles())
     {
         connect(&profile.syncTimer(), &QChronoTimer::timeout, this, [&profile, this](){ sync(&const_cast<SyncProfile &>(profile), true); });
 
@@ -183,13 +178,13 @@ void MainWindow::loadSettings()
     syncApp->setMaxCpuUsage(settings.value("MaximumCpuUsage", 100).toUInt());
     syncApp->setLanguage(static_cast<QLocale::Language>(settings.value("Language", QLocale::system().language()).toInt()));
     syncApp->setTrayVisible(settings.value("ShowInTray", QSystemTrayIcon::isSystemTrayAvailable()).toBool());
-    syncApp->setCheckForUpdates(settings.value("CheckForUpdates", true).toBool());
+    syncApp->setCheckingForUpdates(settings.value("CheckForUpdates", true).toBool());
 
     for (int i = 0; i < profileModel->rowCount(); i++)
     {
         QModelIndex index = profileModel->indexByRow(i);
         QString profileKeyPath(index.data(Qt::DisplayRole).toString() + QLatin1String("_profile/"));
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(index);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(index);
 
         if (!profile)
             continue;
@@ -204,20 +199,6 @@ void MainWindow::loadSettings()
         menu->switchVersioningLocation(static_cast<SyncProfile::VersioningLocation>(settings.value(profileKeyname + "VersioningLocation", SyncProfile::LocallyNextToFolder).toInt()));
         menu->switchDatabaseLocation(static_cast<SyncProfile::DatabaseLocation>(settings.value(profileKeyname + "DatabaseLocation", SyncProfile::Decentralized).toInt()));
         menu->switchConflictResolution(static_cast<SyncProfile::ConflictResolution>(settings.value(profileKeyname + "ConflictResolution", SyncProfile::Automatically).toInt()));
-
-        // Loads saved pause states and checks if synchronization folders exist
-        profile->setPaused(settings.value(profileKeyPath + QLatin1String("Paused"), false).toBool());
-
-        if (!profile->paused())
-            syncApp->syncManager()->setPaused(false);
-
-        for (auto &folder : profile->folders())
-        {
-            folder.loadSettings();
-
-            if (!folder.paused())
-                syncApp->syncManager()->setPaused(false);
-        }
 
         updateProfileTooltip(*profile);
     }
@@ -339,9 +320,8 @@ void MainWindow::addProfile()
     profileNames.append(newName);
     profileModel->setStringList(profileNames);
     folderModel->setStringList(QStringList());
-    SyncProfile &profile = syncApp->syncManager()->profiles().emplace_back(newName, ui->syncProfilesView->profileIndexByName(newName));
-    profile.setPaused(syncApp->syncManager()->paused());
-    rebindProfiles();
+    SyncProfile &profile = syncApp->syncManager()->addProfile(newName, ui->syncProfilesView->profileIndexByName(newName));
+    syncApp->syncManager()->bindProfiles(profileModel);
 
     profileMenus.insert(&profile, new ProfileMenu(this, &profile));
 
@@ -379,7 +359,7 @@ void MainWindow::removeProfile()
 
     for (auto &index : ui->syncProfilesView->selectionModel()->selectedIndexes())
     {
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(index);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(index);
 
         if (!profile)
             continue;
@@ -403,7 +383,7 @@ void MainWindow::removeProfile()
             removeDatabase = true;
 
         ui->syncProfilesView->model()->removeRow(index.row());
-        rebindProfiles();
+        syncApp->syncManager()->bindProfiles(profileModel);
 
         QSettings settings(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/" + SETTINGS_FILENAME, QSettings::IniFormat);
         settings.remove(profile->name() + QLatin1String("_profile"));
@@ -421,8 +401,7 @@ void MainWindow::removeProfile()
         if (menu)
             menu->deleteLater();
 
-        if (!syncApp->syncManager()->busy())
-            syncApp->syncManager()->profiles().remove(*profile);
+        syncApp->syncManager()->removeProfile(*profile);
 
         folderModel->setStringList(QStringList());
         profile->updateNextSyncingTime();
@@ -449,7 +428,7 @@ void MainWindow::profileClicked(const QItemSelection &selected, const QItemSelec
     }
 
     QStringList folderPaths;
-    SyncProfile *profile = ui->syncProfilesView->profileByIndex(ui->syncProfilesView->currentIndex());
+    SyncProfile *profile = syncApp->syncManager()->profileByIndex(ui->syncProfilesView->currentIndex());
 
     if (!profile)
         return;
@@ -484,7 +463,7 @@ void MainWindow::profileNameChanged(const QModelIndex &topLeft, const QModelInde
     for (const auto &profile : syncApp->syncManager()->profiles())
         profileNames.append(profile.name());
 
-    SyncProfile *profile = ui->syncProfilesView->profileByIndex(topLeft);
+    SyncProfile *profile = syncApp->syncManager()->profileByIndex(topLeft);
 
     if (!profile)
         return;
@@ -537,7 +516,7 @@ void MainWindow::addFolder(const QMimeData *mimeData)
         return;
 
     QModelIndex index = ui->syncProfilesView->selectionModel()->selectedIndexes()[0];
-    SyncProfile *profile = ui->syncProfilesView->profileByIndex(index);
+    SyncProfile *profile = syncApp->syncManager()->profileByIndex(index);
     QStringList existedFolders;
     QStringList foldersToAdd;
 
@@ -622,7 +601,7 @@ void MainWindow::removeFolder()
     for (auto &folderIndex : ui->folderListView->selectionModel()->selectedIndexes())
     {
         QModelIndex profileIndex = ui->syncProfilesView->selectionModel()->selectedIndexes()[0];
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(profileIndex);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(profileIndex);
         SyncFolder *folder = profile->folderByIndex(folderIndex);
 
         if (!profile || !folder)
@@ -684,13 +663,6 @@ MainWindow::pauseSyncing
 void MainWindow::pauseSyncing()
 {
     syncApp->syncManager()->setPaused(!syncApp->syncManager()->paused());
-
-    for (auto &profile : syncApp->syncManager()->profiles())
-    {
-        profile.setPaused(syncApp->syncManager()->paused());
-        profile.saveSettings();
-    }
-
     updateStatus();
     syncApp->saveSettings();
 }
@@ -708,7 +680,7 @@ void MainWindow::pauseSelected()
         if (!ui->folderListView->selectionModel()->selectedIndexes().isEmpty() && ui->folderListView->hasFocus())
         {
             QModelIndex profileIndex = ui->syncProfilesView->selectionModel()->selectedIndexes()[0];
-            SyncProfile *profile = ui->syncProfilesView->profileByIndex(profileIndex);
+            SyncProfile *profile = syncApp->syncManager()->profileByIndex(profileIndex);
 
             if (!profile)
                 return;
@@ -734,7 +706,7 @@ void MainWindow::pauseSelected()
 
             for (const auto &index : selectedIndexes)
             {
-                SyncProfile *profile = ui->syncProfilesView->profileByIndex(index);
+                SyncProfile *profile = syncApp->syncManager()->profileByIndex(index);
 
                 if (!profile)
                     return;
@@ -775,7 +747,7 @@ void MainWindow::showProfileContextMenu(const QPoint &pos)
     if (!ui->syncProfilesView->selectionModel()->selectedIndexes().isEmpty())
     {
         QModelIndex profileIndex = ui->syncProfilesView->selectionModel()->selectedIndexes()[0];
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(profileIndex);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(profileIndex);
 
         if (!profile)
             return;
@@ -821,7 +793,7 @@ void MainWindow::showFolderContextMenu(const QPoint &pos)
     {
         QModelIndex profileIndex = ui->syncProfilesView->selectionModel()->selectedIndexes()[0];
         QModelIndex folderIndex = ui->folderListView->selectionModel()->selectedIndexes()[0];
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(profileIndex);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(profileIndex);
         SyncFolder *folder = profile->folderByIndex(folderIndex);
 
         if (!profile || !folder)
@@ -865,20 +837,7 @@ MainWindow::sync
 */
 void MainWindow::sync(SyncProfile *profile, bool hidden)
 {
-    if (profile)
-    {
-        if (syncApp->syncManager()->hasInQueue(profile))
-            return;
-
-        profile->setSyncHidden(hidden);
-    }
-    else
-    {
-        for (auto &profile : syncApp->syncManager()->profiles())
-            profile.setSyncHidden(false);
-    }
-
-    syncApp->syncManager()->addToQueue(profile);
+    syncApp->syncManager()->addToQueue(profile, hidden);
 
     if (!syncApp->syncManager()->busy())
     {
@@ -903,7 +862,6 @@ void MainWindow::syncDone()
     animSync.stop();
 
     updateStatus();
-    syncApp->syncManager()->purgeRemovedProfiles();
 }
 
 /*
@@ -943,32 +901,13 @@ void MainWindow::removeProfileMenu(SyncProfile *profile)
 
 /*
 ===================
-MainWindow::rebindProfiles
-
-Rebinds profiles to profile models
-===================
-*/
-void MainWindow::rebindProfiles()
-{
-    for (int i = 0; i < profileModel->rowCount(); i++)
-    {
-        for (auto &profile : syncApp->syncManager()->profiles())
-        {
-            if (profileModel->indexByRow(i).data(Qt::DisplayRole).toString()  == profile.name())
-                profile.setIndex(profileModel->indexByRow(i));
-        }
-    }
-}
-
-/*
-===================
 MainWindow::updateStatus
 ===================
 */
 void MainWindow::updateStatus()
 {
     syncApp->syncManager()->updateStatus();
-    menuBar->updateSyncState();
+    menuBar->updateSyncButtonState();
 
     if (isVisible())
     {
@@ -976,7 +915,6 @@ void MainWindow::updateStatus()
         updateFoldersStatus();
     }
 
-    updatePauseState();
     updateIcons();
     updateWindowTitle();
 }
@@ -993,7 +931,7 @@ void MainWindow::updateProfilesStatus()
     for (size_t i = 0; i < manager->profiles().size(); i++)
     {
         QModelIndex index = profileModel->indexByRow(i);
-        SyncProfile *profile = ui->syncProfilesView->profileByIndex(index);
+        SyncProfile *profile = syncApp->syncManager()->profileByIndex(index);
 
         if (!profile)
             continue;
@@ -1040,7 +978,7 @@ void MainWindow::updateFoldersStatus()
         return;
 
     QModelIndex profileIndex = ui->syncProfilesView->selectionModel()->selectedRows()[0];
-    SyncProfile *profile = ui->syncProfilesView->profileByIndex(profileIndex);
+    SyncProfile *profile = syncApp->syncManager()->profileByIndex(profileIndex);
 
     if (!profile)
         return;
@@ -1085,34 +1023,6 @@ void MainWindow::updateFoldersStatus()
 
 /*
 ===================
-MainWindow::updatePauseState
-===================
-*/
-void MainWindow::updatePauseState()
-{
-    SyncManager *manager = syncApp->syncManager();
-    bool paused = manager->paused();
-
-    for (const auto &profile : manager->profiles())
-    {
-        if (profile.toBeRemoved())
-            continue;
-
-        if (manager->paused())
-            paused = true;
-
-        if (!manager->paused())
-        {
-            paused = false;
-            break;
-        }
-    }
-
-    manager->setPaused(paused);
-}
-
-/*
-===================
 MainWindow::updateIcons
 ===================
 */
@@ -1126,7 +1036,6 @@ void MainWindow::updateIcons()
         tray->setIcon(tray->iconPause());
         setWindowIcon(tray->icon());
         menuBar->togglePauseButton(true);
-        manager->setPaused(true);
     }
     else
     {
@@ -1166,7 +1075,6 @@ void MainWindow::updateIcons()
         }
 
         menuBar->togglePauseButton(false);
-        manager->setPaused(false);
     }
 }
 
@@ -1306,7 +1214,7 @@ void MainWindow::setupMenus()
 #endif
 
     for (auto &profile : syncApp->syncManager()->profiles())
-        profileMenus.insert(&profile, new ProfileMenu(this, &profile));
+        profileMenus.insert(&profile, new ProfileMenu(this, &const_cast<SyncProfile &>(profile)));
 
     connect(menuBar, &MenuBar::syncNowTriggered, this, [this](){ sync(nullptr); });
     connect(menuBar, &MenuBar::pauseTriggered, this, &MainWindow::pauseSyncing);

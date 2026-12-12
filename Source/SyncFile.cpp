@@ -53,10 +53,10 @@ bool SyncFile::olderThan(const SyncFile &other) const
 
 /*
 ===================
-SyncFile::hasOlderAttributesThan
+SyncFile::olderAttributesThan
 ===================
 */
-bool SyncFile::hasOlderAttributesThan(const SyncFile &other) const
+bool SyncFile::olderAttributesThan(const SyncFile &other) const
 {
     if (folder() != other.folder())
         return false;
@@ -73,10 +73,10 @@ bool SyncFile::hasOlderAttributesThan(const SyncFile &other) const
 
 /*
 ===================
-SyncFile::hasSameSizeAndDate
+SyncFile::sameSizeAndDate
 ===================
 */
-bool SyncFile::hasSameSizeAndDate(const SyncFile &other) const
+bool SyncFile::sameSizeAndDate(const SyncFile &other) const
 {
     if (size != other.size)
         return false;

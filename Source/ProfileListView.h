@@ -39,7 +39,6 @@ public:
 
     explicit ProfileListView(QWidget *parent = nullptr);
 
-    SyncProfile *profileByIndex(const QModelIndex &index);
     QModelIndex indexByProfile(const SyncProfile &profile);
     QModelIndex profileIndexByName(const QString &name);
 };

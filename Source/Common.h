@@ -23,9 +23,8 @@
 #include <QHash>
 #include <QDir>
 #include <QMessageBox>
-#include "xxHash/xxh3.h"
 
-using hash64_t = XXH64_hash_t;
+using hash64_t = quint64;
 using attributes_t = quint32;
 
 struct Language

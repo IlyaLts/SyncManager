@@ -165,9 +165,9 @@ void MenuBar::updateStates()
 {
     showInTrayAction->setChecked(syncApp->trayVisible());
     disableNotificationAction->setChecked(!syncApp->tray()->notificationsEnabled());
-    checkForUpdatesAction->setChecked(syncApp->checkForUpdatesEnabled());
+    checkForUpdatesAction->setChecked(syncApp->checkingForUpdates());
 
-    updateSyncState();
+    updateSyncButtonState();
     updateMenuMaxDiskTransferRate();
     updateLanguageMenu();
     updateLaunchOnStartupState();
@@ -175,10 +175,10 @@ void MenuBar::updateStates()
 
 /*
 ===================
-MenuBar::updateSyncState
+MenuBar::updateSyncButtonState
 ===================
 */
-void MenuBar::updateSyncState()
+void MenuBar::updateSyncButtonState()
 {
     syncNowAction->setEnabled(syncApp->syncManager()->queueSize() != syncApp->syncManager()->existingProfiles());
 }
@@ -332,10 +332,10 @@ MenuBar::toggleCheckForUpdates
 */
 void MenuBar::toggleCheckForUpdates()
 {
-    syncApp->setCheckForUpdates(!syncApp->checkForUpdatesEnabled());
-    updateAvailableButton->setVisible(syncApp->checkForUpdatesEnabled() && syncApp->updateAvailable());
+    syncApp->setCheckingForUpdates(!syncApp->checkingForUpdates());
+    updateAvailableButton->setVisible(syncApp->checkingForUpdates() && syncApp->updateAvailable());
 
-    if (syncApp->checkForUpdatesEnabled())
+    if (syncApp->checkingForUpdates())
         syncApp->checkForUpdate();
 }
 

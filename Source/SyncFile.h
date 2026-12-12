@@ -37,7 +37,7 @@ class SyncFile
 {
 public:
 
-    enum Flag : quint16
+    enum Flags : quint16
     {
         // The file is actually a folder
         FolderType = 0x1,
@@ -52,7 +52,7 @@ public:
         // A new file that never existed before
         NewlyAdded = 0x20,
         // Conflict with files in other folders because the files are different
-        ConflictDetected = 0x40,
+        Conflicted = 0x40,
         // Cannot be deleted due to the read-only attribute
         ReadOnly = 0x80,
         // Scanned during synchronization to help detect hash collisions between files and to optimize memory usage
@@ -68,37 +68,37 @@ public:
     };
 
     SyncFile(){}
-    SyncFile(bool folder, QDateTime modifiedDate) : modifiedDate(modifiedDate), flags(Exists){ setFolder(folder); }
+    SyncFile(bool folderType, QDateTime modifiedDate) : modifiedDate(modifiedDate), flags(Exists){ setFolderType(folderType); }
 
     bool olderThan(const SyncFile &other) const;
-    bool hasOlderAttributesThan(const SyncFile &other) const;
-    bool hasSameSizeAndDate(const SyncFile &other) const;
+    bool olderAttributesThan(const SyncFile &other) const;
+    bool sameSizeAndDate(const SyncFile &other) const;
 
-    inline void setFolder(bool value) { setFlag(FolderType, value); }
-    inline void setExists(bool value) { setFlag(Exists, value); }
-    inline void setUpdated(bool value) { setFlag(Updated, value); }
-    inline void setAttributesUpdated(bool value) { setFlag(AttributesUpdated, value); }
-    inline void setChecksumUpdated(bool value) { setFlag(ChecksumUpdated, value); }
-    inline void setNewlyAdded(bool value) { setFlag(NewlyAdded, value); }
-    inline void setConflictDetected(bool value) { setFlag(ConflictDetected, value); }
-    inline void setReadOnly(bool value) { setFlag(ReadOnly, value); }
-    inline void setScanned(bool value) { setFlag(Scanned, value); }
-    inline void setCorrupted(bool value) { setFlag(Corrupted, value); }
-    inline void setPrecedence(bool value) { setFlag(Precedence, value); }
-    void setFlag(Flag flag, bool value) { flags = value ? (flags | flag) : (flags & ~flag); }
+    inline void setFolderType(bool value) { setFlags(FolderType, value); }
+    inline void setExists(bool value) { setFlags(Exists, value); }
+    inline void setUpdated(bool value) { setFlags(Updated, value); }
+    inline void setAttributesUpdated(bool value) { setFlags(AttributesUpdated, value); }
+    inline void setChecksumUpdated(bool value) { setFlags(ChecksumUpdated, value); }
+    inline void setNewlyAdded(bool value) { setFlags(NewlyAdded, value); }
+    inline void setConflicted(bool value) { setFlags(Conflicted, value); }
+    inline void setReadOnly(bool value) { setFlags(ReadOnly, value); }
+    inline void setScanned(bool value) { setFlags(Scanned, value); }
+    inline void setCorrupted(bool value) { setFlags(Corrupted, value); }
+    inline void setPrecedence(bool value) { setFlags(Precedence, value); }
+    void setFlags(Flags flag, bool value) { flags = value ? (flags | flag) : (flags & ~flag); }
 
     inline void lock() { unlock(); flags |= Locked; }
     inline void lockInternally() { unlock(); flags |= LockedInternally; }
     inline void unlock() { flags &= ~(Locked | LockedInternally); }
 
+    inline bool file() const { return !flag(FolderType); }
     inline bool folder() const { return flag(FolderType); }
-    inline bool file() const { return !folder(); }
     inline bool exists() const { return flag(Exists); }
     inline bool updated() const { return flag(Updated); }
     inline bool attributesUpdated() const { return flag(AttributesUpdated); }
     inline bool checksumUpdated() const { return flag(ChecksumUpdated); }
     inline bool newlyAdded() const { return flag(NewlyAdded); }
-    inline bool conflictDetected() const { return flag(ConflictDetected); }
+    inline bool conflicted() const { return flag(Conflicted); }
     inline bool readOnly() const { return flag(ReadOnly); }
     inline bool scanned() const { return flag(Scanned); }
     inline bool corrupted() const { return flag(Corrupted); }
@@ -106,7 +106,7 @@ public:
     inline bool locked() const { return flag(Locked); }
     inline bool lockedInternally() const { return flag(LockedInternally); }
     inline bool lockedFully() const { return locked() || lockedInternally(); }
-    inline bool flag(Flag flag) const { return flags & flag; }
+    inline bool flag(Flags flag) const { return flags & flag; }
 
     QDateTime modifiedDate;
     quint64 size = 0;

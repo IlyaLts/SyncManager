@@ -37,8 +37,6 @@ public:
 
     ProfileMenu(QWidget *parent, SyncProfile *profile);
 
-    void setup(QWidget *parent = nullptr);
-    void updateStates();
     void retranslate();
     void exportMenu(QMenu *menu);
     void enable(bool enable);
@@ -73,6 +71,9 @@ public Q_SLOTS:
     void toggleIgnoreEmptyFolders();
 
 private:
+
+    void updateStates();
+    void setup(QWidget *parent = nullptr);
 
     SyncProfile *profile = nullptr;
 

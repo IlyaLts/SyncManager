@@ -24,6 +24,7 @@
 #include <QTranslator>
 #include <QApplication>
 #include <QMessageBox>
+#include "xxHash/xxh3.h"
 
 #ifdef DEBUG
 
@@ -140,7 +141,7 @@ void removeDuplicatesBySizeAndDate(FilePointerList &files)
 
         for (FilePointerList::iterator anotherFileIt = ++FilePointerList::iterator(fileIt); anotherFileIt != files.end();)
         {
-            if (!fileIt.value()->hasSameSizeAndDate(*anotherFileIt.value()))
+            if (!fileIt.value()->sameSizeAndDate(*anotherFileIt.value()))
             {
                 ++anotherFileIt;
                 continue;

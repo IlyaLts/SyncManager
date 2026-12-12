@@ -18,6 +18,7 @@
 */
 
 #include "Application.h"
+#include "SyncProfile.h"
 
 /*
 ===================
@@ -26,20 +27,6 @@ ProfileListView::ProfileListView
 */
 ProfileListView::ProfileListView(QWidget *parent) : RemovableListView(parent)
 {
-}
-
-/*
-===================
-ProfileListView::profileByIndex
-===================
-*/
-SyncProfile *ProfileListView::profileByIndex(const QModelIndex &index)
-{
-    for (auto &profile : syncApp->syncManager()->profiles())
-        if (profile.index() == index)
-            return &profile;
-
-    return nullptr;
 }
 
 /*
