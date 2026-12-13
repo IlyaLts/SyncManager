@@ -1712,11 +1712,19 @@ void SyncProfile::checkChecksumDifferences()
                         syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
                     }
 
-                    if (fileIt->checksumUpdated())
+                    if (!fileIt->checksumUpdated() && !otherFileIt->checksumUpdated())
+                    {
                         fileIt->setConflicted(true);
-
-                    if (otherFileIt->checksumUpdated())
                         otherFileIt->setConflicted(true);
+                    }
+                    else
+                    {
+                        if (fileIt->checksumUpdated())
+                            fileIt->setConflicted(true);
+
+                        if (otherFileIt->checksumUpdated())
+                            otherFileIt->setConflicted(true);
+                    }
                 }
             }
         }
