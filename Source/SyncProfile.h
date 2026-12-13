@@ -111,7 +111,7 @@ public:
     void setSyncTimeMultiplier(quint32 multiplier);
     void setSyncIntervalFixed(quint64 interval);
     void setDetectMovedFiles(bool enable);
-    void setDeltaCopying(bool enable) { m_deltaCopying = enable; }
+    void setDeltaCopying(bool enable);
     void setComparison(Comparison comparison) { m_comparison = comparison; }
     void setDeletionMode(DeletionMode mode);
     void setDatabaseLocation(DatabaseLocation location);

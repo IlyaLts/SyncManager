@@ -228,6 +228,17 @@ void SyncProfile::setDetectMovedFiles(bool enable)
 
 /*
 ===================
+SyncProfile::setDeltaCopying
+===================
+*/
+void SyncProfile::setDeltaCopying(bool enable)
+{
+    m_deltaCopying = enable;
+    saveSettings();
+}
+
+/*
+===================
 SyncProfile::setDeletionMode
 ===================
 */
@@ -1761,19 +1772,19 @@ void SyncProfile::checkBinaryDifferences()
                     break;
                 }
 
-                if (!fileIt->file() || fileIt->newlyAdded())
+                if (!otherFileIt->file() || otherFileIt->newlyAdded())
                 {
                     skip = true;
                     break;
                 }
 
-                if (fileIt->updated() || fileIt->attributesUpdated())
+                if (otherFileIt->updated() || otherFileIt->attributesUpdated())
                 {
                     skip = true;
                     break;
                 }
 
-                if (fileIt->conflicted() || fileIt->corrupted())
+                if (otherFileIt->conflicted() || otherFileIt->corrupted())
                 {
                     skip = true;
                     break;
