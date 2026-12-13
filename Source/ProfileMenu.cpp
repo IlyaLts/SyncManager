@@ -68,19 +68,11 @@ void ProfileMenu::updateStates()
     ignoreHiddenFilesAction->setChecked(profile->ignoreHiddenFiles());
     ignoreEmptyFoldersAction->setChecked(profile->ignoreEmptyFolders());
 
-    // Fixes the menu being shown automatically upon creation when call setVisible()
-    // Might not be the best fix, but whatever
-    if (syncApp->initiated())
-    {
-        increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-        syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-        decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
-        fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
-        deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
-        versioningFormatMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-        versioningLocationMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-        filteringMenu->setVisible(profile->deletionMode() == SyncProfile::Versioning);
-    }
+    increaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    syncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    decreaseSyncTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticAdaptive);
+    fixedSyncingTimeAction->setVisible(profile->syncingMode() == SyncProfile::AutomaticFixed);
+    deltaCopyingMinSizeAction->setVisible(profile->deltaCopying());
 }
 
 /*
@@ -94,7 +86,7 @@ void ProfileMenu::retranslate()
     automaticAdaptiveAction->setText("&" + syncApp->translate("Automatic (Adaptive)"));
     automaticFixedAction->setText("&" + syncApp->translate("Automatic (Fixed)"));
     detectMovedFilesAction->setText("&" + syncApp->translate("Detect Renamed and Moved Files"));
-    deltaCopyingAction->setText("&" + syncApp->translate("File Delta Copying") + " (Beta)");
+    deltaCopyingAction->setText("&" + syncApp->translate("File Delta Copying"));
     checksumComparisonAction->setText("&" + syncApp->translate("Checksum Comparison"));
     binaryComparisonAction->setText("&" + syncApp->translate("Binary Comparison"));
     increaseSyncTimeAction->setText("&" + syncApp->translate("Increase"));
@@ -255,7 +247,7 @@ void ProfileMenu::setDeltaCopying(bool enable)
 
         if (!syncApp->questionBox(QMessageBox::Warning, title, text, QMessageBox::No, this))
         {
-            setDeltaCopying(false);
+            profile->setDeltaCopying(false);
             deltaCopyingAction->setChecked(false);
         }
     }
@@ -665,7 +657,7 @@ void ProfileMenu::setup(QWidget *parent)
     automaticAdaptiveAction = new QAction("&" + syncApp->translate("Automatic (Adaptive)"), parent);
     automaticFixedAction = new QAction("&" + syncApp->translate("Automatic (Fixed)"), parent);
     detectMovedFilesAction = new QAction("&" + syncApp->translate("Detect Renamed and Moved Files"), parent);
-    deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying") + " (Beta)", parent);
+    deltaCopyingAction = new QAction("&" + syncApp->translate("File Delta Copying"), parent);
     checksumComparisonAction = new QAction("&" + syncApp->translate("Checksum Comparison"), parent);
     binaryComparisonAction = new QAction("&" + syncApp->translate("Binary Comparison"), parent);
     increaseSyncTimeAction = new QAction("&" + syncApp->translate("Increase"), parent);
@@ -790,8 +782,6 @@ void ProfileMenu::setup(QWidget *parent)
     filteringMenu->addAction(ignoreHiddenFilesAction);
     filteringMenu->addAction(ignoreEmptyFoldersAction);
 
-    updateStates();
-
     connect(manualAction, &QAction::triggered, this, [this](){ switchSyncingMode(SyncProfile::Manual); });
     connect(deltaCopyingAction, &QAction::triggered, this, &ProfileMenu::setDeltaCopying);
     connect(checksumComparisonAction, &QAction::triggered, this, &ProfileMenu::setChecksumComparison);
@@ -828,6 +818,8 @@ void ProfileMenu::setup(QWidget *parent)
     connect(ignoreSystemFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreSystemFiles(); });
     connect(ignoreHiddenFilesAction, &QAction::triggered, this, [this](){ toggleIgnoreHiddenFiles(); });
     connect(ignoreEmptyFoldersAction, &QAction::triggered, this, [this](){ toggleIgnoreEmptyFolders(); });
+
+    updateStates();
 
     // The simplest way to fix unclickable menu icons due to the widget covering them
     lower();
