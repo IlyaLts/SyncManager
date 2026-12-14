@@ -879,7 +879,10 @@ int SyncFolder::scanFiles()
             }
 
             if (file.size != static_cast<quint64>(fileSize))
+            {
                 m_databaseChanged = true;
+                file.setUpdated(true);
+            }
 
             if (file.folder() != folderType)
                 m_databaseChanged = true;
