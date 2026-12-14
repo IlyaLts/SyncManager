@@ -749,9 +749,9 @@ bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absol
         return true;
     }
 
+    // Skips database files
     if (fileInfo.isHidden())
     {
-        // Skips database files
         if (m_profile->databaseLocation() == SyncProfile::Decentralized)
         {
             if (fileInfo.fileName().compare(DATA_FOLDER_PATH, Qt::CaseInsensitive) == 0)
@@ -767,12 +767,10 @@ bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absol
     if (mirroring())
         return false;
 
+    // Skips hidden files
     if (fileInfo.isHidden())
-    {
-        // Skips hidden files
         if (m_profile->ignoreHiddenFiles())
             return true;
-    }
 
     if (fileInfo.isFile())
     {
@@ -842,40 +840,6 @@ int SyncFolder::scanFiles()
         qint64 fileSize = fileInfo.isSymLink() ? 0 : fileInfo.size();
         deviceRead += fileSize;
 
-        if (shouldFilter(fileInfo, absoluteFilePath, systemDirList))
-            continue;
-
-        // Skips empty folders
-        if (profile().ignoreEmptyFolders() && fileInfo.isDir())
-        {
-            QDirIterator dir(absoluteFilePath, nameFilters, filters, QDirIterator::Subdirectories);
-            QStringList systemDirList;
-            bool empty = true;
-
-            while (dir.hasNext())
-            {
-                syncApp->throttleDown();
-                dir.next();
-
-                QFileInfo fileInfo(dir.fileInfo());
-
-                // If the file is a symlink, this function returns information about the target, not the symlink
-                deviceRead += fileInfo.isSymLink() ? 0 : fileInfo.size();
-
-                if (fileInfo.isDir())
-                    continue;
-
-                if (shouldFilter(fileInfo, fileInfo.filePath().toUtf8(), systemDirList))
-                    continue;
-
-                empty = false;
-                break;
-            }
-
-            if (empty)
-                continue;
-        }
-
         QByteArray filePath(absoluteFilePath);
         filePath.remove(0, path().size());
 
@@ -883,11 +847,11 @@ int SyncFolder::scanFiles()
         hash64_t fileHash = hash64(filePath);
         auto fileIt = m_files.find(fileHash);
 
-        m_profile->addFilePath(fileHash, filePath);
-
         // If a file is already in our database
         if (fileIt != m_files.end())
         {
+            m_profile->addFilePath(fileHash, filePath);
+
             SyncFile &file = *fileIt;
             QDateTime modifiedDate(fileInfo.lastModified());
             attributes_t attributes = FileManager::getAttributes(absoluteFilePath);
@@ -989,6 +953,45 @@ int SyncFolder::scanFiles()
         // If a file is new
         else
         {
+            if (shouldFilter(fileInfo, absoluteFilePath, systemDirList))
+                continue;
+
+            // Skips empty folders
+            if (profile().ignoreEmptyFolders() && fileInfo.isDir())
+            {
+                QDirIterator dir(absoluteFilePath, nameFilters, filters, QDirIterator::Subdirectories);
+                QStringList systemDirList;
+                bool empty = true;
+
+                if (mirroring())
+                    empty = false;
+
+                while (dir.hasNext())
+                {
+                    syncApp->throttleDown();
+                    dir.next();
+
+                    QFileInfo fileInfo(dir.fileInfo());
+
+                    // If the file is a symlink, this function returns information about the target, not the symlink
+                    deviceRead += fileInfo.isSymLink() ? 0 : fileInfo.size();
+
+                    if (fileInfo.isDir())
+                        continue;
+
+                    if (shouldFilter(fileInfo, fileInfo.filePath().toUtf8(), systemDirList))
+                        continue;
+
+                    empty = false;
+                    break;
+                }
+
+                if (empty)
+                    continue;
+            }
+
+            m_profile->addFilePath(fileHash, filePath);
+
             SyncFile *file = m_files.emplace(fileHash, SyncFile(folderType, fileInfo.lastModified())).operator->();
             file->size = fileSize;
             file->attributes = FileManager::getAttributes(absoluteFilePath);
