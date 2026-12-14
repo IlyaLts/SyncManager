@@ -706,8 +706,8 @@ void SyncFolder::removeNonexistentFileData()
         if (!fileIt->exists() && !fileIt->corrupted())
         {
             m_databaseChanged = true;
-            fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
             m_fileChecksums.remove(fileIt.key());
+            fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
         }
         else
         {
