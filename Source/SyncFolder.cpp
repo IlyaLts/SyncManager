@@ -751,10 +751,6 @@ bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absol
 
     if (fileInfo.isHidden())
     {
-        // Skips hidden files
-        if (m_profile->ignoreHiddenFiles())
-            return true;
-
         // Skips database files
         if (m_profile->databaseLocation() == SyncProfile::Decentralized)
         {
@@ -764,6 +760,18 @@ bool SyncFolder::shouldFilter(const QFileInfo &fileInfo, const QByteArray &absol
             if (fileInfo.fileName().compare(DATABASE_FILENAME, Qt::CaseInsensitive) == 0)
                 return true;
         }
+    }
+
+    // If we want to have the exact copy of two way folder,
+    // then we shouldn't filter files at all, to remove them later
+    if (mirroring())
+        return false;
+
+    if (fileInfo.isHidden())
+    {
+        // Skips hidden files
+        if (m_profile->ignoreHiddenFiles())
+            return true;
     }
 
     if (fileInfo.isFile())
