@@ -1534,6 +1534,8 @@ void SyncProfile::checkForAddedFiles()
                 }
 
                 if ((!folderIt->files().contains(otherFileIt.key()) || file.olderThan(otherFile) ||
+                     // Makes mirroring properly resynchronize a file if it differs
+                     (folderIt->mirroring() && !file.sameSizeAndDate(otherFile)) ||
                      // Or if other folders has a new version of a file and our file was removed
                      (!file.exists() && (otherFile.updated() || isTopFolderUpdated(*otherFolderIt, otherFileIt.key().data)))))
                 {
