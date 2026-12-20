@@ -580,7 +580,7 @@ void SyncProfile::updatePausedState()
 SyncProfile::resetLocks
 
 Used for resetting file locks at the end of synchronization
-for files() that were moved or renamed. There might be a better way
+for files that were moved or renamed. There might be a better way
 to do that, but I couldn't figure it out for now.
 ===================
 */
@@ -625,6 +625,77 @@ void SyncProfile::resetLocks()
 
         if (databaseChanged)
             folder.setDatabaseDirty();
+    }
+}
+
+/*
+===================
+SyncProfile::resetChecksumFlags
+===================
+*/
+void SyncProfile::resetChecksumFlags()
+{
+    if (comparison() != ChecksumComparison)
+        return;
+
+    auto folderIt = m_folders.begin();
+
+    while (folderIt != m_folders.end() && !folderIt->active())
+        ++folderIt;
+
+    if (folderIt == m_folders.end())
+        return;
+
+    for (auto fileIt = folderIt->files().begin(); fileIt != folderIt->files().end(); ++fileIt)
+    {
+        const auto checksum = folderIt->fileChecksums().constFind(fileIt.key());
+
+        if (checksum == folderIt->fileChecksums().cend())
+            continue;
+
+        bool reset = true;
+
+        for (auto otherFolderIt = std::next(m_folders.begin()); otherFolderIt != m_folders.end(); ++otherFolderIt)
+        {
+            if (!otherFolderIt->active())
+                continue;
+
+            auto otherFileIt = otherFolderIt->files().find(fileIt.key());
+
+            if (otherFileIt == otherFolderIt->files().end())
+            {
+                reset = false;
+                break;
+            }
+
+            const auto otherChecksum = otherFolderIt->fileChecksums().constFind(otherFileIt.key());
+
+            if (otherChecksum == otherFolderIt->fileChecksums().cend())
+            {
+                reset = false;
+                break;
+            }
+
+            if (*checksum != *otherChecksum)
+            {
+                reset = false;
+                break;
+            }
+        }
+
+        if (reset)
+        {
+            fileIt->setChecksumUpdated(false);
+
+            for (auto otherFolderIt = std::next(m_folders.begin()); otherFolderIt != m_folders.end(); ++otherFolderIt)
+            {
+                if (!otherFolderIt->active())
+                    continue;
+
+                auto otherFileIt = otherFolderIt->files().find(fileIt.key());
+                otherFileIt->setChecksumUpdated(false);
+            }
+        }
     }
 }
 
@@ -894,12 +965,6 @@ bool SyncProfile::checkChecksums(const SyncFolder &first, hash64_t firstHash, co
             return true;
 
         if (*firstIt != *secondIt)
-            return false;
-
-        const auto firstFile = first.files().constFind(SyncHash(firstHash));
-        const auto secondFile = second.files().constFind(SyncHash(secondHash));
-
-        if (firstFile->checksumUpdated() || secondFile->checksumUpdated())
             return false;
     }
 
@@ -1621,7 +1686,7 @@ void SyncProfile::checkChecksumDifferences()
 
     for (auto folderIt = folders().begin(); folderIt != folders().end(); ++folderIt)
     {
-        if (!folderIt->exists() || !folderIt->bidirectional())
+        if (!folderIt->exists())
             continue;
 
         for (auto otherFolderIt = folders().begin(); otherFolderIt != folders().end(); ++otherFolderIt)
@@ -1676,12 +1741,24 @@ void SyncProfile::checkChecksumDifferences()
                     {
                         bool alreadyAdded = folderIt->hasFileToCopy(otherFileIt.key());
                         bool hasNewer = alreadyAdded && otherFileIt->checksumUpdated();
+                        bool copy = false;
 
                         // Checks for the newest version of a file in case if we have three folders or more
                         if (alreadyAdded && !hasNewer)
                             continue;
 
-                        if (fileIt->checksumUpdated() && !otherFileIt->checksumUpdated())
+                        if (folderIt->bidirectional())
+                        {
+                            if (fileIt->checksumUpdated() && !otherFileIt->checksumUpdated())
+                                copy = true;
+                        }
+                        else
+                        {
+                            copy = true;
+                            otherFolderIt->setDatabaseDirty();
+                        }
+
+                        if (copy)
                         {
                             if (otherFolderIt->hasFileToRemove(otherFileIt.key()))
                                 continue;
@@ -1696,6 +1773,12 @@ void SyncProfile::checkChecksumDifferences()
                         }
                     }
 
+                    bool blockNotification = false;
+
+                    if (conflictResolution() == SyncProfile::Automatically)
+                        if (!fileIt->checksumUpdated() && otherFileIt->checksumUpdated())
+                            blockNotification = true;
+
                     if (conflictResolution() == SyncProfile::RenameBoth)
                     {
                         folderIt->addConflictedFileToRename(otherFileIt.key(), path);
@@ -1705,7 +1788,7 @@ void SyncProfile::checkChecksumDifferences()
                         otherFolderIt->removeFileToRemove(otherFileIt.key());
                     }
                     // A conflict has detected notification
-                    else
+                    else if (!blockNotification)
                     {
                         QString type("profile_" + name());
                         QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), path));

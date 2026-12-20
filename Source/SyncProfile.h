@@ -176,6 +176,7 @@ public:
     void updateNextSyncingTime();
     void updatePausedState();
     void resetLocks();
+    void resetChecksumFlags();
 
     void checkForChanges();
     void syncChanges();

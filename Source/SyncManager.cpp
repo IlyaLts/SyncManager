@@ -468,6 +468,7 @@ bool SyncManager::syncProfile(SyncProfile &profile)
 
     profile.syncChanges();
     profile.resetLocks();
+    profile.resetChecksumFlags();
 
     for (auto &folder : profile.folders())
     {

@@ -463,8 +463,8 @@ void SyncFolder::removeNonexistentFiles()
     {
         if (!fileIt->exists())
         {
-            fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
             m_fileChecksums.remove(fileIt.key());
+            fileIt = m_files.erase(static_cast<Files::const_iterator>(fileIt));
         }
         else
         {
@@ -823,7 +823,7 @@ int SyncFolder::scanFiles()
 
     // Reset flags except the corrupted flag
     for (auto &file : m_files)
-        file.flags &= SyncFile::FolderType | SyncFile::Corrupted | SyncFile::Locked | SyncFile::LockedInternally;
+        file.flags &= SyncFile::FolderType | SyncFile::ChecksumUpdated | SyncFile::Corrupted | SyncFile::Locked | SyncFile::LockedInternally;
 
     while (dir.hasNext())
     {
@@ -936,7 +936,11 @@ int SyncFolder::scanFiles()
                     if (it != m_fileChecksums.end())
                     {
                         if (*it != *result)
+                        {
                             file.setChecksumUpdated(true);
+                            m_databaseChanged = true;
+                            m_fileChecksums.emplace(fileHash, *result);
+                        }
                     }
                     else
                     {
@@ -1713,6 +1717,7 @@ void SyncFolder::loadDatabase(const QString &path)
         bool corrupted;
         bool lockedFlag;
         bool lockedInternalFlag;
+        bool checksumUpdated;
         attributes_t attributes;
 
         hash = *reinterpret_cast<hash64_t *>(p);
@@ -1725,12 +1730,20 @@ void SyncFolder::loadDatabase(const QString &path)
         corrupted = static_cast<bool>(((*reinterpret_cast<quint8 *>(p) >> 2) & 0x1));
         lockedFlag = static_cast<bool>((*reinterpret_cast<quint8 *>(p) >> 3) & 0x1);
         lockedInternalFlag = static_cast<bool>((*reinterpret_cast<quint8 *>(p) >> 4) & 0x1);
+
+        if (profile().comparison() == SyncProfile::ChecksumComparison)
+            checksumUpdated = static_cast<bool>((*reinterpret_cast<quint8 *>(p) >> 5) & 0x1);
+
         p += sizeof(quint8);
         attributes = *reinterpret_cast<attributes_t *>(p);
 
         const auto it = m_files.emplace(hash, SyncFile(folderType, QDateTime::fromMSecsSinceEpoch(msecs)));
         it->size = size;
         it->setCorrupted(corrupted);
+
+        if (profile().comparison() == SyncProfile::ChecksumComparison)
+            it->setChecksumUpdated(checksumUpdated);
+
         it->attributes = attributes;
 
         if (lockedFlag)
@@ -1941,6 +1954,12 @@ void SyncFolder::saveDatabase(const QString &path) const
         *reinterpret_cast<quint8 *>(p) |= fileIt->corrupted() << 2;
         *reinterpret_cast<quint8 *>(p) |= fileIt->locked() << 3;
         *reinterpret_cast<quint8 *>(p) |= fileIt->lockedInternally() << 4;
+
+        if (profile().comparison() == SyncProfile::ChecksumComparison)
+            *reinterpret_cast<quint8 *>(p) |= fileIt->checksumUpdated() << 5;
+        else
+            *reinterpret_cast<quint8 *>(p) |= false << 5;
+
         p += sizeof(quint8);
         *reinterpret_cast<attributes_t *>(p) = fileIt->attributes;
 
