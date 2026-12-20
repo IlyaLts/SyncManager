@@ -1506,27 +1506,30 @@ void SyncProfile::checkForAddedFiles()
                 {
                     if (folderIt->files().contains(otherFileIt.key()) && file.olderThan(otherFile))
                     {
-                        QByteArray path(getFilePath(otherFileIt.key()));
-
-                        if (conflictResolution() == SyncProfile::RenameBoth)
+                        if (file.updated() && otherFile.updated())
                         {
-                            folderIt->addConflictedFileToRename(otherFileIt.key(), path);
-                            folderIt->removeFileToRemove(otherFileIt.key());
+                            QByteArray path(getFilePath(otherFileIt.key()));
 
-                            otherFolderIt->addConflictedFileToRename(otherFileIt.key(), path);
-                            otherFolderIt->removeFileToRemove(otherFileIt.key());
-                        }
-                        // A conflict has detected notification
-                        else
-                        {
-                            QString type("profile_" + name());
-                            QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), path));
-                            syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
-                        }
+                            if (conflictResolution() == SyncProfile::RenameBoth)
+                            {
+                                folderIt->addConflictedFileToRename(otherFileIt.key(), path);
+                                folderIt->removeFileToRemove(otherFileIt.key());
 
-                        folderIt->files()[otherFileIt.key()].setConflicted(true);
-                        otherFolderIt->files()[otherFileIt.key()].setConflicted(true);
-                        continue;
+                                otherFolderIt->addConflictedFileToRename(otherFileIt.key(), path);
+                                otherFolderIt->removeFileToRemove(otherFileIt.key());
+                            }
+                            // A conflict has detected notification
+                            else
+                            {
+                                QString type("profile_" + name());
+                                QString title(tr("A conflict has detected in %1 profile (%2)").arg(name(), path));
+                                syncApp->tray()->notifyWithCooldown(type, title, "", QSystemTrayIcon::Warning);
+                            }
+
+                            folderIt->files()[otherFileIt.key()].setConflicted(true);
+                            otherFolderIt->files()[otherFileIt.key()].setConflicted(true);
+                            continue;
+                        }
                     }
                 }
 
