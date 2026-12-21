@@ -1717,7 +1717,7 @@ void SyncFolder::loadDatabase(const QString &path)
         bool corrupted;
         bool lockedFlag;
         bool lockedInternalFlag;
-        bool checksumUpdated;
+        bool checksumUpdated = false;
         attributes_t attributes;
 
         hash = *reinterpret_cast<hash64_t *>(p);
