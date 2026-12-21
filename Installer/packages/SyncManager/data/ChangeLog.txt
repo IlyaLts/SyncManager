@@ -1,4 +1,15 @@
 ==========================
+2.6.2 - Dec 20, 2026
+==========================
+- Fixed multiple crashes that could occur during synchronization.
+- Fixed changed files not being synchronized when auto conflict resolution is disabled.
+- Fixed checksum comparison not properly synchronizing files in one-way folders.
+- Fixed checksum comparison not preserving the current checksum of files in databases.
+- Fixed no detection for size differences during file scanning.
+- Fixed filtering files that are already synchronized.
+- Fixed files not being resynchronized in one-way folders that differ in size or modified dates.
+
+==========================
 2.6.1 - Dec 13, 2026
 ==========================
 - Fixed broken disk usage throttling.

@@ -32,7 +32,7 @@
 
 #define syncApp (static_cast<Application *>(QCoreApplication::instance()))
 
-#define SYNCMANAGER_VERSION     "2.6.1"
+#define SYNCMANAGER_VERSION     "2.6.2"
 #define SETTINGS_FILENAME       "Settings.ini"
 #define USER_MANUAL_PATH        "SyncManagerUserManual.pdf"
 #define CHANGELOG_FILENAME      "ChangeLog.txt"
